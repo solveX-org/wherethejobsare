@@ -40,7 +40,7 @@ def upgrade() -> None:
     sa.Column('fastest_growing_role_growth', sa.Float(), nullable=True),
     sa.Column('median_salary', sa.Float(), nullable=True),
     sa.Column('category_shares', sa.JSON(), nullable=True),
-    sa.Column('last_updated', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.Column('last_updated', sa.DateTime(timezone=True), server_default=sa.text("(datetime('now'))"), nullable=True),
     sa.Column('data_period_start', sa.Date(), nullable=True),
     sa.Column('data_period_end', sa.Date(), nullable=True),
     sa.PrimaryKeyConstraint('id')
@@ -64,7 +64,7 @@ def upgrade() -> None:
     sa.Column('salary_score', sa.Float(), nullable=True),
     sa.Column('relevance_score', sa.Float(), nullable=False),
     sa.Column('rank', sa.Integer(), nullable=False),
-    sa.Column('last_updated', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.Column('last_updated', sa.DateTime(timezone=True), server_default=sa.text("(datetime('now'))"), nullable=True),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index('ix_city_relevance', 'city_role_metrics', ['city_slug', 'relevance_score'], unique=False)
@@ -100,7 +100,7 @@ def upgrade() -> None:
     sa.Column('salary_max', sa.Float(), nullable=True),
     sa.Column('salary_currency', sa.String(length=3), nullable=True),
     sa.Column('posted_date', sa.Date(), nullable=False),
-    sa.Column('scraped_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.Column('scraped_at', sa.DateTime(timezone=True), server_default=sa.text("(datetime('now'))"), nullable=True),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index('ix_city_role_date', 'job_postings', ['city', 'title_normalized', 'posted_date'], unique=False)
