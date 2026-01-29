@@ -1,0 +1,239 @@
+"""Adzuna API client for fetching UK job postings"""
+import httpx
+from typing import List, Dict, Any, Optional
+from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class AdzunaAPIClient:
+    """Client for interacting with Adzuna Job Search API"""
+
+    BASE_URL = "https://api.adzuna.com/v1/api/jobs"
+    COUNTRY_CODE = "gb"  # United Kingdom
+
+    # UK city mappings to Adzuna location search format
+    CITY_LOCATIONS = {
+        "london": "London",
+        "manchester": "Manchester",
+        "birmingham": "Birmingham",
+        "leeds": "Leeds",
+        "bristol": "Bristol",
+        "cardiff": "Cardiff",
+        "edinburgh": "Edinburgh",
+        "glasgow": "Glasgow",
+        "nottingham": "Nottingham",
+        "sheffield": "Sheffield",
+    }
+
+    def __init__(self, app_id: str, app_key: str):
+        """
+        Initialize Adzuna API client
+
+        Args:
+            app_id: Adzuna application ID
+            app_key: Adzuna API key
+        """
+        self.app_id = app_id
+        self.app_key = app_key
+        self.client = httpx.AsyncClient(timeout=30.0)
+
+    async def search_jobs(
+        self,
+        city: str,
+        page: int = 1,
+        results_per_page: int = 50,
+        days_ago: int = 7,
+        what: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """
+        Search for jobs in a specific city
+
+        Args:
+            city: City slug (e.g., 'london', 'manchester')
+            page: Page number (1-indexed)
+            results_per_page: Number of results per page (max 100)
+            days_ago: Only show jobs posted within this many days
+            what: Optional keyword search
+
+        Returns:
+            Dict containing job results and metadata
+        """
+        if city not in self.CITY_LOCATIONS:
+            logger.warning(f"City '{city}' not in supported cities list")
+            return {"results": [], "count": 0}
+
+        location_name = self.CITY_LOCATIONS[city]
+
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+            "results_per_page": min(results_per_page, 100),
+            "where": location_name,
+            "max_days_old": days_ago,
+            "sort_by": "date",  # Most recent first
+        }
+
+        if what:
+            params["what"] = what
+
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/search/{page}"
+
+        try:
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+            logger.info(
+                f"Fetched {len(data.get('results', []))} jobs for {location_name} "
+                f"(page {page}, total count: {data.get('count', 0)})"
+            )
+
+            return data
+
+        except httpx.HTTPStatusError as e:
+            logger.error(f"HTTP error fetching jobs from Adzuna: {e}")
+            logger.error(f"Response: {e.response.text}")
+            raise
+        except httpx.RequestError as e:
+            logger.error(f"Request error fetching jobs from Adzuna: {e}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error fetching jobs from Adzuna: {e}")
+            raise
+
+    async def fetch_all_jobs_for_city(
+        self,
+        city: str,
+        max_results: int = 500,
+        days_ago: int = 7,
+    ) -> List[Dict[str, Any]]:
+        """
+        Fetch all available jobs for a city (with pagination)
+
+        Args:
+            city: City slug
+            max_results: Maximum number of results to fetch
+            days_ago: Only show jobs posted within this many days
+
+        Returns:
+            List of job dictionaries
+        """
+        all_jobs = []
+        page = 1
+        results_per_page = 50
+
+        while len(all_jobs) < max_results:
+            data = await self.search_jobs(
+                city=city,
+                page=page,
+                results_per_page=results_per_page,
+                days_ago=days_ago,
+            )
+
+            results = data.get("results", [])
+            if not results:
+                break
+
+            all_jobs.extend(results)
+
+            # Check if we've reached the end
+            total_count = data.get("count", 0)
+            if len(all_jobs) >= total_count or len(all_jobs) >= max_results:
+                break
+
+            page += 1
+
+        logger.info(f"Fetched total of {len(all_jobs)} jobs for {city}")
+        return all_jobs[:max_results]
+
+    def transform_to_standard_format(self, adzuna_job: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Transform Adzuna job format to CityJob standard format
+
+        Adzuna job fields:
+        - id: string
+        - title: string
+        - location: dict with area, display_name
+        - description: string (HTML)
+        - created: ISO datetime string
+        - company: dict with display_name
+        - salary_min: float
+        - salary_max: float
+        - contract_type: string (permanent, contract, etc.)
+        - category: dict with label, tag
+
+        Args:
+            adzuna_job: Raw job data from Adzuna API
+
+        Returns:
+            Standardized job dictionary
+        """
+        # Extract salary information
+        salary_min = adzuna_job.get("salary_min")
+        salary_max = adzuna_job.get("salary_max")
+
+        # Extract location
+        location = adzuna_job.get("location", {})
+        location_display = location.get("display_name", "")
+        location_area = location.get("area", [])
+
+        # Try to extract city from location
+        city = ""
+        if location_area and len(location_area) > 0:
+            city = location_area[0]  # First area is usually the city
+
+        # Extract company
+        company_data = adzuna_job.get("company", {})
+        company = company_data.get("display_name", "")
+
+        # Extract category
+        category_data = adzuna_job.get("category", {})
+        category = category_data.get("label", "Uncategorized")
+
+        # Parse posted date
+        created_str = adzuna_job.get("created")
+        posted_date = self._parse_date(created_str)
+
+        return {
+            "id": str(adzuna_job.get("id", "")),
+            "source": "adzuna",
+            "title": adzuna_job.get("title", ""),
+            "description": adzuna_job.get("description", ""),
+            "company": company,
+            "location": location_display,
+            "city": city,
+            "region": None,  # Adzuna doesn't provide UK region directly
+            "salary_min": salary_min,
+            "salary_max": salary_max,
+            "salary_currency": "GBP",
+            "posted_date": posted_date,
+            "contract_type": adzuna_job.get("contract_type"),
+            "category_raw": category,
+            "redirect_url": adzuna_job.get("redirect_url", ""),
+        }
+
+    def _parse_date(self, date_str: Optional[str]) -> str:
+        """
+        Parse Adzuna date format to ISO date string
+
+        Args:
+            date_str: ISO datetime string from Adzuna
+
+        Returns:
+            ISO date string (YYYY-MM-DD)
+        """
+        if not date_str:
+            return datetime.now().date().isoformat()
+
+        try:
+            # Adzuna returns ISO format: "2026-01-28T10:30:00Z"
+            dt = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
+            return dt.date().isoformat()
+        except (ValueError, AttributeError):
+            return datetime.now().date().isoformat()
+
+    async def close(self):
+        """Close HTTP client"""
+        await self.client.aclose()
