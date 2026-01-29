@@ -4,12 +4,14 @@ from typing import Optional
 
 class Settings(BaseSettings):
     # Database
-    DATABASE_URL: str
+    DATABASE_TYPE: str = "postgresql"  # "postgresql" or "sqlite"
+    DATABASE_URL: str = "sqlite:///./cityjob.db"  # Default to SQLite
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
 
-    # Redis
-    REDIS_URL: str
+    # Redis (optional - only for caching)
+    REDIS_ENABLED: bool = False
+    REDIS_URL: str = "redis://localhost:6379/0"
     CACHE_TTL: int = 3600
 
     # API

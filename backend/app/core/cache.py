@@ -3,11 +3,19 @@ import json
 from typing import Optional, Any
 from app.core.config import settings
 
-redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+# Initialize Redis client only if enabled
+redis_client = None
+if settings.REDIS_ENABLED:
+    try:
+        redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+    except Exception:
+        redis_client = None
 
 
 def get_cache(key: str) -> Optional[Any]:
     """Get value from cache"""
+    if not redis_client:
+        return None
     try:
         value = redis_client.get(key)
         if value:
@@ -19,6 +27,8 @@ def get_cache(key: str) -> Optional[Any]:
 
 def set_cache(key: str, value: Any, ttl: int = settings.CACHE_TTL) -> bool:
     """Set value in cache with TTL"""
+    if not redis_client:
+        return False
     try:
         redis_client.setex(key, ttl, json.dumps(value))
         return True
@@ -28,6 +38,8 @@ def set_cache(key: str, value: Any, ttl: int = settings.CACHE_TTL) -> bool:
 
 def delete_cache(key: str) -> bool:
     """Delete key from cache"""
+    if not redis_client:
+        return False
     try:
         redis_client.delete(key)
         return True
@@ -37,6 +49,8 @@ def delete_cache(key: str) -> bool:
 
 def clear_cache_pattern(pattern: str) -> int:
     """Clear all keys matching pattern"""
+    if not redis_client:
+        return 0
     try:
         keys = redis_client.keys(pattern)
         if keys:
