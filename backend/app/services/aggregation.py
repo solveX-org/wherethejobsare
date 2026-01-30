@@ -5,6 +5,7 @@ from typing import Dict, List
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
 from app.models import JobPosting, CityMetrics, CityRoleMetrics, CityTimeSeries
+from app.core.config import settings
 
 
 class MetricsAggregationService:
@@ -211,17 +212,27 @@ class MetricsAggregationService:
 
     def compute_city_timeseries(self, city_slug: str) -> None:
         """Compute weekly timeseries data"""
-        # Get jobs grouped by week
-        jobs_by_week = (
-            self.db.query(
-                func.date_trunc('week', JobPosting.posted_date).label('week_start'),
-                func.count(JobPosting.id).label('count')
-            )
+        # Fetch all job posting dates for this city
+        jobs = (
+            self.db.query(JobPosting.posted_date, JobPosting.category)
             .filter(JobPosting.city == city_slug)
-            .group_by('week_start')
-            .order_by('week_start')
             .all()
         )
+
+        if not jobs:
+            return
+
+        # Use pandas to group by week (database-agnostic)
+        df = pd.DataFrame(jobs, columns=['posted_date', 'category'])
+
+        # Convert to datetime if needed
+        df['posted_date'] = pd.to_datetime(df['posted_date'])
+
+        # Group by week (Monday start)
+        df['week_start'] = df['posted_date'].dt.to_period('W-MON').dt.start_time.dt.date
+
+        # Aggregate by week
+        weekly_counts = df.groupby('week_start').size()
 
         # Delete existing timeseries
         self.db.query(CityTimeSeries).filter(
@@ -229,11 +240,11 @@ class MetricsAggregationService:
         ).delete()
 
         # Insert new timeseries
-        for week_start, count in jobs_by_week:
+        for week_start, count in weekly_counts.items():
             timeseries = CityTimeSeries(
                 city_slug=city_slug,
                 week_start=week_start,
-                total_jobs=count
+                total_jobs=int(count)
             )
             self.db.add(timeseries)
 

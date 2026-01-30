@@ -260,7 +260,7 @@ Paste this content (replace `cityjob.yourdomain.com` with your domain):
 # Backend API
 server {
     listen 80;
-    server_name api.cityjob.yourdomain.com;
+    server_name api.cityjob.solvexng.com;
 
     # Logs
     access_log /var/log/nginx/cityjob-api-access.log;
@@ -288,7 +288,7 @@ server {
 # Frontend
 server {
     listen 80;
-    server_name cityjob.yourdomain.com;
+    server_name cityjob.solvexng.com;
 
     # Logs
     access_log /var/log/nginx/cityjob-frontend-access.log;
@@ -436,7 +436,7 @@ sudo apt-get install -y certbot python3-certbot-nginx
 
 ```bash
 # Get certificates for both domains
-sudo certbot --nginx -d cityjob.yourdomain.com -d api.cityjob.yourdomain.com
+sudo certbot --nginx -d cityjob.solvexng.com -d api.cityjob.solvexng.com
 
 # Follow the prompts:
 # 1. Enter email address
