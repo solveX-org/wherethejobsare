@@ -118,7 +118,7 @@ class AdzunaAPIClient:
             days_ago: Only show jobs posted within this many days
 
         Returns:
-            List of job dictionaries
+            List of job dictionaries with city_slug added
         """
         all_jobs = []
         page = 1
@@ -135,6 +135,10 @@ class AdzunaAPIClient:
             results = data.get("results", [])
             if not results:
                 break
+
+            # Add the city_slug to each job for proper mapping
+            for job in results:
+                job['_city_slug'] = city
 
             all_jobs.extend(results)
 
@@ -179,10 +183,22 @@ class AdzunaAPIClient:
         location_display = location.get("display_name", "")
         location_area = location.get("area", [])
 
-        # Try to extract city from location
-        city = ""
-        if location_area and len(location_area) > 0:
-            city = location_area[0]  # First area is usually the city
+        # Get city from the search query (more reliable than parsing location)
+        # This is set in fetch_all_jobs_for_city method
+        city = adzuna_job.get("_city_slug", "")
+
+        # Fallback: try to extract from location_display_name or area
+        if not city:
+            # Try to parse from display_name (e.g., "London, UK" -> "london")
+            if location_display and "," in location_display:
+                city_name = location_display.split(",")[0].strip().lower()
+                # Map to known city slugs
+                city_map = {v.lower(): k for k, v in self.CITY_LOCATIONS.items()}
+                city = city_map.get(city_name, "")
+
+            # Last resort: use location_area
+            if not city and location_area and len(location_area) > 0:
+                city = location_area[0]
 
         # Extract company
         company_data = adzuna_job.get("company", {})
