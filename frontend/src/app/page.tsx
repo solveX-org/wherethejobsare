@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { cityApi } from '@/lib/api';
+import * as gtag from '@/lib/gtag';
 import type { City } from '@/types';
 
 export default function Home() {
@@ -29,8 +30,33 @@ export default function Home() {
 
   const handleViewCity = () => {
     if (selectedCity) {
+      // Track CTA click
+      gtag.event({
+        action: 'view_city_insights',
+        params: { city_name: selectedCity },
+      });
+
       window.location.href = `/city/${selectedCity}`;
     }
+  };
+
+  const handleCityChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const city = e.target.value;
+    setSelectedCity(city);
+
+    // Track city selection
+    gtag.event({
+      action: 'city_selected',
+      params: { city_name: city },
+    });
+  };
+
+  const handleCityCardClick = (citySlug: string) => {
+    // Track city card click
+    gtag.event({
+      action: 'view_city_insights',
+      params: { city_name: citySlug, source: 'city_grid' },
+    });
   };
 
   return (
@@ -53,7 +79,7 @@ export default function Home() {
             </label>
             <select
               value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
+              onChange={handleCityChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 mb-4"
               disabled={loading}
             >
@@ -169,6 +195,7 @@ export default function Home() {
               <a
                 key={city.slug}
                 href={`/city/${city.slug}`}
+                onClick={() => handleCityCardClick(city.slug)}
                 className="bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition-shadow"
               >
                 <h3 className="text-xl font-semibold text-gray-900 mb-2">
