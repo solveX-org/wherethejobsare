@@ -68,6 +68,7 @@ data/
 *.json
 !package-lock.json
 !package.json
+!tsconfig.json
 *.parquet
 
 CLAUDE.md
