@@ -74,8 +74,8 @@ export default function Home() {
             Find the Best Cities for Your Career
           </h1>
           <p className="text-xl text-gray-600 mb-12 max-w-3xl mx-auto">
-            Discover which UK cities have the most demand for your role with
-            data-driven insights on job volumes, salaries, and trends.
+          Discover which UK cities are hiring most for specific roles, 
+          based on real job posting volumes, salary ranges, and hiring trends.
           </p>
 
           {/* City Selector */}

@@ -8,7 +8,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'CityJob Index - Find the Best Cities for Your Career',
+  title: 'WhereTheJobsAre - Find the Best Cities for Your Career',
   description: 'Discover which UK cities have the most demand for your role',
 };
 
@@ -46,7 +46,7 @@ export default function RootLayout({
             <div className="flex justify-between h-16">
               <div className="flex items-center">
                 <a href="/" className="text-2xl font-bold text-primary-600">
-                  CityJob Index
+                WhereTheJobsAre
                 </a>
               </div>
               <div className="flex items-center space-x-8">
@@ -64,7 +64,7 @@ export default function RootLayout({
         <footer className="bg-gray-50 border-t border-gray-200 mt-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <p className="text-center text-gray-500 text-sm">
-              CityJob Index V1 - UK job market insights by city
+            Copyright © 2026 - solveX. All rights reserved.
             </p>
           </div>
         </footer>

@@ -3,7 +3,15 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
 from app.core.cache import get_cache, set_cache
-from app.models import City, CityMetrics, CityTimeSeries
+from app.models import (
+    City,
+    CityMetrics,
+    CityTimeSeries,
+    CityHistogram,
+    CityCategoryData,
+    CityGeodata,
+    CitySalaryDistribution,
+)
 from app.schemas.city import CityResponse, CityListItem, CityDetailResponse, CityKPI
 from app.schemas.common import TimeSeriesPoint
 
@@ -115,3 +123,125 @@ def get_city_detail(
 
     set_cache(cache_key, response.model_dump())
     return response
+
+
+@router.get("/{city_slug}/histogram")
+def get_city_histogram(
+    city_slug: str,
+    months: int = Query(default=6, ge=3, le=24, description="Number of months (3-24)"),
+    db: Session = Depends(get_db)
+):
+    """Get historical job volume data for a city from database"""
+    cache_key = f"cities:histogram:{city_slug}:{months}"
+    cached = get_cache(cache_key)
+    if cached:
+        return cached
+
+    # Verify city exists
+    city = db.query(City).filter(City.slug == city_slug).first()
+    if not city:
+        raise HTTPException(status_code=404, detail=f"City '{city_slug}' not found")
+
+    # Get histogram data from database
+    histogram = db.query(CityHistogram).filter(CityHistogram.city_slug == city_slug).first()
+    if not histogram:
+        raise HTTPException(status_code=404, detail=f"No histogram data available for '{city_slug}'")
+
+    # Filter data by requested months
+    from datetime import datetime, timedelta
+    all_data = histogram.histogram_data.get("month", {})
+
+    # Calculate cutoff date
+    cutoff_date = datetime.now() - timedelta(days=months * 30)
+    cutoff_str = cutoff_date.strftime('%Y-%m')
+
+    # Filter to only include months within the requested range
+    filtered_data = {
+        month: count
+        for month, count in all_data.items()
+        if month >= cutoff_str
+    }
+
+    data = {"month": filtered_data}
+    set_cache(cache_key, data, ttl=3600)  # Cache for 1 hour
+    return data
+
+
+@router.get("/{city_slug}/categories")
+def get_city_categories(
+    city_slug: str,
+    db: Session = Depends(get_db)
+):
+    """Get category breakdown for a city from database"""
+    cache_key = f"cities:categories:{city_slug}"
+    cached = get_cache(cache_key)
+    if cached:
+        return cached
+
+    # Verify city exists
+    city = db.query(City).filter(City.slug == city_slug).first()
+    if not city:
+        raise HTTPException(status_code=404, detail=f"City '{city_slug}' not found")
+
+    # Get category data from database
+    category = db.query(CityCategoryData).filter(CityCategoryData.city_slug == city_slug).first()
+    if not category:
+        raise HTTPException(status_code=404, detail=f"No category data available for '{city_slug}'")
+
+    data = category.category_data
+    set_cache(cache_key, data, ttl=3600)  # Cache for 1 hour
+    return data
+
+
+@router.get("/{city_slug}/geodata")
+def get_city_geodata(
+    city_slug: str,
+    db: Session = Depends(get_db)
+):
+    """Get geographic and salary data for a city from database"""
+    cache_key = f"cities:geodata:{city_slug}"
+    cached = get_cache(cache_key)
+    if cached:
+        return cached
+
+    # Verify city exists
+    city = db.query(City).filter(City.slug == city_slug).first()
+    if not city:
+        raise HTTPException(status_code=404, detail=f"City '{city_slug}' not found")
+
+    # Get geodata from database
+    geodata = db.query(CityGeodata).filter(CityGeodata.city_slug == city_slug).first()
+    if not geodata:
+        raise HTTPException(status_code=404, detail=f"No geodata available for '{city_slug}'")
+
+    data = geodata.geodata
+    set_cache(cache_key, data, ttl=3600)  # Cache for 1 hour
+    return data
+
+
+@router.get("/{city_slug}/salary-distribution")
+def get_city_salary_distribution(
+    city_slug: str,
+    db: Session = Depends(get_db)
+):
+    """Get salary distribution for a city from database"""
+    cache_key = f"cities:salary:{city_slug}"
+    cached = get_cache(cache_key)
+    if cached:
+        return cached
+
+    # Verify city exists
+    city = db.query(City).filter(City.slug == city_slug).first()
+    if not city:
+        raise HTTPException(status_code=404, detail=f"City '{city_slug}' not found")
+
+    # Get salary distribution from database
+    salary_dist = db.query(CitySalaryDistribution).filter(
+        CitySalaryDistribution.city_slug == city_slug
+    ).first()
+    if not salary_dist:
+        raise HTTPException(status_code=404, detail=f"No salary data available for '{city_slug}'")
+
+    data = salary_dist.salary_data
+    set_cache(cache_key, data, ttl=3600)  # Cache for 1 hour
+    return data

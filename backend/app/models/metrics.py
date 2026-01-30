@@ -86,3 +86,66 @@ class CityTimeSeries(Base):
     __table_args__ = (
         Index('ix_city_week', 'city_slug', 'week_start'),
     )
+
+
+class CityHistogram(Base):
+    """Historical job volume data from Adzuna API"""
+
+    __tablename__ = "city_histogram"
+
+    id = Column(Integer, primary_key=True, index=True)
+    city_slug = Column(String(100), nullable=False, unique=True, index=True)
+
+    # Histogram data from Adzuna (JSON: {"month": {date: count}})
+    histogram_data = Column(JSON, nullable=False)
+
+    # Number of months of data stored
+    months = Column(Integer, nullable=False, default=24)
+
+    # Metadata
+    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CityCategoryData(Base):
+    """Category breakdown data from Adzuna API"""
+
+    __tablename__ = "city_category_data"
+
+    id = Column(Integer, primary_key=True, index=True)
+    city_slug = Column(String(100), nullable=False, unique=True, index=True)
+
+    # Category data from Adzuna (JSON structure varies)
+    category_data = Column(JSON, nullable=False)
+
+    # Metadata
+    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CityGeodata(Base):
+    """Geographic and salary data from Adzuna API"""
+
+    __tablename__ = "city_geodata"
+
+    id = Column(Integer, primary_key=True, index=True)
+    city_slug = Column(String(100), nullable=False, unique=True, index=True)
+
+    # Geodata from Adzuna (JSON structure with locations and salary info)
+    geodata = Column(JSON, nullable=False)
+
+    # Metadata
+    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CitySalaryDistribution(Base):
+    """Salary distribution histogram from Adzuna API"""
+
+    __tablename__ = "city_salary_distribution"
+
+    id = Column(Integer, primary_key=True, index=True)
+    city_slug = Column(String(100), nullable=False, unique=True, index=True)
+
+    # Salary histogram from Adzuna (JSON structure with salary ranges)
+    salary_data = Column(JSON, nullable=False)
+
+    # Metadata
+    last_updated = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -48,6 +48,28 @@ export const cityApi = {
     });
     return response.data;
   },
+
+  async getCityHistogram(citySlug: string, months: number = 6): Promise<any> {
+    const response = await api.get(`/cities/${citySlug}/histogram`, {
+      params: { months },
+    });
+    return response.data;
+  },
+
+  async getCityCategories(citySlug: string): Promise<any> {
+    const response = await api.get(`/cities/${citySlug}/categories`);
+    return response.data;
+  },
+
+  async getCityGeodata(citySlug: string): Promise<any> {
+    const response = await api.get(`/cities/${citySlug}/geodata`);
+    return response.data;
+  },
+
+  async getCitySalaryDistribution(citySlug: string): Promise<any> {
+    const response = await api.get(`/cities/${citySlug}/salary-distribution`);
+    return response.data;
+  },
 };
 
 export default api;

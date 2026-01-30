@@ -76,6 +76,14 @@ class DataPipelineScheduler:
             results = aggregation_service.compute_all_metrics()
             logger.info(f"Computed metrics for {results['city_metrics']} cities")
 
+            # Step 4: Fetch and store Adzuna data
+            logger.info("Step 4: Fetching and storing Adzuna data")
+            adzuna_results = await aggregation_service.fetch_all_adzuna_data(months=24)
+            logger.info(
+                f"Adzuna data: {adzuna_results['success']} successful, "
+                f"{adzuna_results['failed']} failed"
+            )
+
             logger.info("Data pipeline execution completed successfully")
 
         except Exception as e:

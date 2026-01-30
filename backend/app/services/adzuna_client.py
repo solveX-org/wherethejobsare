@@ -250,6 +250,152 @@ class AdzunaAPIClient:
         except (ValueError, AttributeError):
             return datetime.now().date().isoformat()
 
+    async def get_histogram(
+        self,
+        city: str,
+        months: int = 24,
+    ) -> Dict[str, Any]:
+        """
+        Get historical job volume data (histogram) for a city
+
+        Args:
+            city: City slug (e.g., 'london')
+            months: Number of months of history to fetch (default 24 for 2 years)
+
+        Returns:
+            Dictionary with histogram data: {"month": count, ...}
+        """
+        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/history"
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+            "location0": "UK",
+            "location1": location_name,
+            "months": months,
+        }
+
+        try:
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+            logger.info(f"Fetched histogram data for {location_name}: {len(data.get('month', {}))} months")
+            return data
+
+        except Exception as e:
+            logger.error(f"Error fetching histogram for {city}: {e}")
+            return {"month": {}}
+
+    async def get_category_breakdown(
+        self,
+        city: str,
+    ) -> Dict[str, Any]:
+        """
+        Get job category breakdown for a city
+
+        Args:
+            city: City slug
+
+        Returns:
+            Dictionary with category counts
+        """
+        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/category"
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+            "location0": "UK",
+            "location1": location_name,
+        }
+
+        try:
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+            logger.info(f"Fetched category breakdown for {location_name}")
+            return data
+
+        except Exception as e:
+            logger.error(f"Error fetching categories for {city}: {e}")
+            return {}
+
+    async def get_geodata(
+        self,
+        city: str,
+    ) -> Dict[str, Any]:
+        """
+        Get geographic salary and job volume data for a city
+
+        Args:
+            city: City slug
+
+        Returns:
+            Dictionary with geographic data including salary info
+        """
+        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/geodata"
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+            "location0": "UK",
+            "location1": location_name,
+        }
+
+        try:
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+            logger.info(f"Fetched geodata for {location_name}")
+            return data
+
+        except Exception as e:
+            logger.error(f"Error fetching geodata for {city}: {e}")
+            return {}
+
+    async def get_salary_histogram(
+        self,
+        city: str,
+    ) -> Dict[str, Any]:
+        """
+        Get salary distribution histogram for a city
+
+        Args:
+            city: City slug
+
+        Returns:
+            Dictionary with salary ranges and counts
+        """
+        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/history"
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+            "location0": "UK",
+            "location1": location_name,
+            "content-type": "application/json",
+        }
+
+        try:
+            response = await self.client.get(url, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+            # Extract salary histogram from response
+            salary_data = data.get("salary_histogram", {})
+            logger.info(f"Fetched salary histogram for {location_name}")
+            return salary_data
+
+        except Exception as e:
+            logger.error(f"Error fetching salary histogram for {city}: {e}")
+            return {}
+
     async def close(self):
         """Close HTTP client"""
         await self.client.aclose()

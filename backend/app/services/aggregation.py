@@ -1,11 +1,23 @@
 """Metrics aggregation and relevance score computation"""
 import pandas as pd
 from datetime import datetime, timedelta, date
-from typing import Dict, List
+from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_
-from app.models import JobPosting, CityMetrics, CityRoleMetrics, CityTimeSeries
+from app.models import (
+    JobPosting,
+    CityMetrics,
+    CityRoleMetrics,
+    CityTimeSeries,
+    CityHistogram,
+    CityCategoryData,
+    CityGeodata,
+    CitySalaryDistribution,
+)
 from app.core.config import settings
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class MetricsAggregationService:
@@ -28,6 +40,7 @@ class MetricsAggregationService:
             "city_metrics": 0,
             "city_role_metrics": 0,
             "timeseries": 0,
+            "adzuna_data": 0,
         }
 
         # Get list of cities
@@ -44,6 +57,253 @@ class MetricsAggregationService:
             results["city_metrics"] += 1
 
         self.db.commit()
+        return results
+
+    def compute_city_histogram_data(self, city_slug: str, months: int = 24) -> Dict[str, any]:
+        """
+        Compute histogram data from job postings in database
+
+        Args:
+            city_slug: City slug
+            months: Number of months to include
+
+        Returns:
+            Dictionary with month -> job count mapping
+        """
+        cutoff_date = datetime.now().date() - timedelta(days=months * 30)
+
+        # Get all jobs for this city within timeframe
+        jobs = (
+            self.db.query(JobPosting.posted_date)
+            .filter(
+                JobPosting.city == city_slug,
+                JobPosting.posted_date >= cutoff_date
+            )
+            .all()
+        )
+
+        if not jobs:
+            return {"month": {}}
+
+        # Use pandas to group by month
+        df = pd.DataFrame([j[0] for j in jobs], columns=['posted_date'])
+        df['posted_date'] = pd.to_datetime(df['posted_date'])
+        df['month'] = df['posted_date'].dt.to_period('M').dt.to_timestamp()
+
+        monthly_counts = df.groupby('month').size().to_dict()
+
+        # Convert to string keys for JSON storage
+        histogram_data = {
+            "month": {
+                date.strftime('%Y-%m'): int(count)
+                for date, count in monthly_counts.items()
+            }
+        }
+
+        return histogram_data
+
+    def compute_city_category_data(self, city_slug: str) -> Dict[str, any]:
+        """
+        Compute category breakdown from job postings
+
+        Args:
+            city_slug: City slug
+
+        Returns:
+            Dictionary with category data
+        """
+        # Get category counts
+        category_counts = (
+            self.db.query(
+                JobPosting.category,
+                func.count(JobPosting.id).label('count')
+            )
+            .filter(JobPosting.city == city_slug)
+            .group_by(JobPosting.category)
+            .all()
+        )
+
+        if not category_counts:
+            return {}
+
+        total = sum(c[1] for c in category_counts)
+
+        return {
+            "results": [
+                {
+                    "label": cat,
+                    "count": count,
+                    "percentage": (count / total) * 100
+                }
+                for cat, count in category_counts
+            ]
+        }
+
+    def compute_city_salary_distribution(self, city_slug: str) -> Dict[str, int]:
+        """
+        Compute salary distribution from job postings
+
+        Args:
+            city_slug: City slug
+
+        Returns:
+            Dictionary with salary range -> job count
+        """
+        # Get all jobs with salary data
+        jobs = (
+            self.db.query(JobPosting.salary_min, JobPosting.salary_max)
+            .filter(
+                JobPosting.city == city_slug,
+                JobPosting.salary_min.isnot(None),
+                JobPosting.salary_max.isnot(None)
+            )
+            .all()
+        )
+
+        if not jobs:
+            return {}
+
+        # Define salary ranges (in thousands)
+        ranges = [
+            (0, 20000, "0-20k"),
+            (20000, 30000, "20k-30k"),
+            (30000, 40000, "30k-40k"),
+            (40000, 50000, "40k-50k"),
+            (50000, 60000, "50k-60k"),
+            (60000, 70000, "60k-70k"),
+            (70000, 80000, "70k-80k"),
+            (80000, 100000, "80k-100k"),
+            (100000, float('inf'), "100k+")
+        ]
+
+        distribution = {label: 0 for _, _, label in ranges}
+
+        for salary_min, salary_max in jobs:
+            # Use average of min and max
+            avg_salary = (salary_min + salary_max) / 2
+
+            for min_val, max_val, label in ranges:
+                if min_val <= avg_salary < max_val:
+                    distribution[label] += 1
+                    break
+
+        # Remove empty ranges
+        return {k: v for k, v in distribution.items() if v > 0}
+
+    async def fetch_and_store_adzuna_data(self, city_slug: str, months: int = 24) -> bool:
+        """
+        Compute and store analytical data for a city from database
+
+        Args:
+            city_slug: City slug (e.g., 'london')
+            months: Number of months of histogram data to compute
+
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            # Compute data from database
+            histogram_data = self.compute_city_histogram_data(city_slug, months=months)
+            category_data = self.compute_city_category_data(city_slug)
+            salary_data = self.compute_city_salary_distribution(city_slug)
+
+            # Store histogram data
+            histogram = self.db.query(CityHistogram).filter(
+                CityHistogram.city_slug == city_slug
+            ).first()
+
+            if histogram:
+                histogram.histogram_data = histogram_data
+                histogram.months = months
+                histogram.last_updated = datetime.now()
+            else:
+                histogram = CityHistogram(
+                    city_slug=city_slug,
+                    histogram_data=histogram_data,
+                    months=months
+                )
+                self.db.add(histogram)
+
+            # Store category data
+            category = self.db.query(CityCategoryData).filter(
+                CityCategoryData.city_slug == city_slug
+            ).first()
+
+            if category:
+                category.category_data = category_data
+                category.last_updated = datetime.now()
+            else:
+                category = CityCategoryData(
+                    city_slug=city_slug,
+                    category_data=category_data
+                )
+                self.db.add(category)
+
+            # Store geodata (empty for now - not computed from job postings)
+            geo = self.db.query(CityGeodata).filter(
+                CityGeodata.city_slug == city_slug
+            ).first()
+
+            if geo:
+                geo.geodata = {}
+                geo.last_updated = datetime.now()
+            else:
+                geo = CityGeodata(
+                    city_slug=city_slug,
+                    geodata={}
+                )
+                self.db.add(geo)
+
+            # Store salary distribution
+            salary_dist = self.db.query(CitySalaryDistribution).filter(
+                CitySalaryDistribution.city_slug == city_slug
+            ).first()
+
+            if salary_dist:
+                salary_dist.salary_data = salary_data
+                salary_dist.last_updated = datetime.now()
+            else:
+                salary_dist = CitySalaryDistribution(
+                    city_slug=city_slug,
+                    salary_data=salary_data
+                )
+                self.db.add(salary_dist)
+
+            self.db.commit()
+            logger.info(f"Successfully computed and stored data for {city_slug}")
+            return True
+
+        except Exception as e:
+            logger.error(f"Error computing/storing data for {city_slug}: {e}")
+            self.db.rollback()
+            return False
+
+    async def fetch_all_adzuna_data(self, months: int = 24) -> Dict[str, int]:
+        """
+        Fetch and store Adzuna data for all cities
+
+        Args:
+            months: Number of months of histogram data to fetch
+
+        Returns:
+            Dict with success/failure counts
+        """
+        from app.models import City
+
+        cities = self.db.query(City.slug).all()
+
+        results = {
+            "success": 0,
+            "failed": 0,
+        }
+
+        for (city_slug,) in cities:
+            success = await self.fetch_and_store_adzuna_data(city_slug, months=months)
+            if success:
+                results["success"] += 1
+            else:
+                results["failed"] += 1
+
         return results
 
     def compute_city_metrics(self, city_slug: str) -> None:
