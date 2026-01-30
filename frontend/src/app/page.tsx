@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { cityApi } from '@/lib/api';
 import * as gtag from '@/lib/gtag';
 import type { City } from '@/types';
 
 export default function Home() {
+  const router = useRouter();
   const [cities, setCities] = useState<City[]>([]);
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -36,7 +38,7 @@ export default function Home() {
         params: { city_name: selectedCity },
       });
 
-      window.location.href = `/city/${selectedCity}`;
+      router.push(`/city/${selectedCity.toLowerCase()}`);
     }
   };
 
@@ -51,12 +53,16 @@ export default function Home() {
     });
   };
 
-  const handleCityCardClick = (citySlug: string) => {
+  const handleCityCardClick = (e: React.MouseEvent, citySlug: string) => {
+    e.preventDefault();
+
     // Track city card click
     gtag.event({
       action: 'view_city_insights',
       params: { city_name: citySlug, source: 'city_grid' },
     });
+
+    router.push(`/city/${citySlug}`);
   };
 
   return (
@@ -195,7 +201,7 @@ export default function Home() {
               <a
                 key={city.slug}
                 href={`/city/${city.slug}`}
-                onClick={() => handleCityCardClick(city.slug)}
+                onClick={(e) => handleCityCardClick(e, city.slug)}
                 className="bg-white p-6 rounded-lg shadow-md hover:shadow-lg transition-shadow"
               >
                 <h3 className="text-xl font-semibold text-gray-900 mb-2">

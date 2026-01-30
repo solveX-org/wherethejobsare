@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import Script from 'next/script';
 import { GA_MEASUREMENT_ID } from '@/lib/gtag';
+import Analytics from '@/components/Analytics';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -39,6 +40,7 @@ export default function RootLayout({
         </>
       )}
       <body className={inter.className}>
+        <Analytics />
         <nav className="bg-white border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between h-16">
