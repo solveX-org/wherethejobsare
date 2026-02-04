@@ -1,5 +1,6 @@
 """Adzuna API client for fetching UK job postings"""
 import httpx
+import asyncio
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import logging
@@ -13,7 +14,7 @@ class AdzunaAPIClient:
     BASE_URL = "https://api.adzuna.com/v1/api/jobs"
     COUNTRY_CODE = "gb"  # United Kingdom
 
-    # UK city mappings to Adzuna location search format
+    # UK city mappings to Adzuna location search format (legacy defaults)
     CITY_LOCATIONS = {
         "london": "London",
         "manchester": "Manchester",
@@ -37,7 +38,27 @@ class AdzunaAPIClient:
         """
         self.app_id = app_id
         self.app_key = app_key
-        self.client = httpx.AsyncClient(timeout=30.0)
+        # Adzuna geodata can be slower; give it more room.
+        self.client = httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0))
+
+    def _resolve_location_name(self, city_slug: str, city_name: Optional[str] = None) -> str:
+        """Resolve a city slug to a human-readable Adzuna location name."""
+        if city_name:
+            return city_name
+        if city_slug in self.CITY_LOCATIONS:
+            return self.CITY_LOCATIONS[city_slug]
+        return city_slug.replace("-", " ").title()
+
+    def _build_location_params(self, location_path: List[str]) -> Dict[str, str]:
+        """
+        Build location parameters for Adzuna regional endpoints.
+
+        location_path should exclude the country (location0).
+        """
+        params: Dict[str, str] = {"location0": "UK"}
+        for idx, segment in enumerate(location_path, start=1):
+            params[f"location{idx}"] = segment
+        return params
 
     async def search_jobs(
         self,
@@ -46,6 +67,7 @@ class AdzunaAPIClient:
         results_per_page: int = 50,
         days_ago: int = 7,
         what: Optional[str] = None,
+        city_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Search for jobs in a specific city
@@ -60,11 +82,7 @@ class AdzunaAPIClient:
         Returns:
             Dict containing job results and metadata
         """
-        if city not in self.CITY_LOCATIONS:
-            logger.warning(f"City '{city}' not in supported cities list")
-            return {"results": [], "count": 0}
-
-        location_name = self.CITY_LOCATIONS[city]
+        location_name = self._resolve_location_name(city, city_name=city_name)
 
         params = {
             "app_id": self.app_id,
@@ -108,6 +126,7 @@ class AdzunaAPIClient:
         city: str,
         max_results: int = 500,
         days_ago: int = 7,
+        city_name: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """
         Fetch all available jobs for a city (with pagination)
@@ -130,6 +149,7 @@ class AdzunaAPIClient:
                 page=page,
                 results_per_page=results_per_page,
                 days_ago=days_ago,
+                city_name=city_name,
             )
 
             results = data.get("results", [])
@@ -254,6 +274,7 @@ class AdzunaAPIClient:
         self,
         city: str,
         months: int = 24,
+        city_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get historical job volume data (histogram) for a city
@@ -265,7 +286,7 @@ class AdzunaAPIClient:
         Returns:
             Dictionary with histogram data: {"month": count, ...}
         """
-        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+        location_name = self._resolve_location_name(city, city_name=city_name)
 
         url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/history"
         params = {
@@ -291,6 +312,7 @@ class AdzunaAPIClient:
     async def get_category_breakdown(
         self,
         city: str,
+        city_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get job category breakdown for a city
@@ -301,7 +323,7 @@ class AdzunaAPIClient:
         Returns:
             Dictionary with category counts
         """
-        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+        location_name = self._resolve_location_name(city, city_name=city_name)
 
         url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/category"
         params = {
@@ -326,6 +348,7 @@ class AdzunaAPIClient:
     async def get_geodata(
         self,
         city: str,
+        city_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get geographic salary and job volume data for a city
@@ -336,7 +359,7 @@ class AdzunaAPIClient:
         Returns:
             Dictionary with geographic data including salary info
         """
-        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
+        location_name = self._resolve_location_name(city, city_name=city_name)
 
         url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/geodata"
         params = {
@@ -361,6 +384,7 @@ class AdzunaAPIClient:
     async def get_salary_histogram(
         self,
         city: str,
+        city_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Get salary distribution histogram for a city
@@ -371,8 +395,7 @@ class AdzunaAPIClient:
         Returns:
             Dictionary with salary ranges and counts
         """
-        location_name = self.CITY_LOCATIONS.get(city, city.capitalize())
-
+        location_name = self._resolve_location_name(city, city_name=city_name)
         url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/history"
         params = {
             "app_id": self.app_id,
@@ -395,6 +418,72 @@ class AdzunaAPIClient:
         except Exception as e:
             logger.error(f"Error fetching salary histogram for {city}: {e}")
             return {}
+
+    async def get_geodata_by_path(self, location_path: List[str]) -> Dict[str, Any]:
+        """
+        Get geographic data for a hierarchical location path.
+
+        Args:
+            location_path: Location path excluding the country (e.g., ["England", "London"])
+
+        Returns:
+            Dictionary with geographic data including child locations
+        """
+        url = f"{self.BASE_URL}/{self.COUNTRY_CODE}/geodata"
+        params = {
+            "app_id": self.app_id,
+            "app_key": self.app_key,
+        }
+        params.update(self._build_location_params(location_path))
+
+        for attempt in range(3):
+            try:
+                response = await self.client.get(url, params=params)
+                response.raise_for_status()
+                data = response.json()
+                logger.info(
+                    "Fetched geodata for path: %s",
+                    " > ".join(["UK"] + location_path) if location_path else "UK",
+                )
+                return data
+            except httpx.ReadTimeout as e:
+                logger.warning(
+                    "Read timeout fetching geodata for path %s (attempt %s/3)",
+                    location_path,
+                    attempt + 1,
+                )
+                if attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                    continue
+                logger.error("Giving up on geodata path %s after retries: %s", location_path, e)
+                return {}
+            except httpx.HTTPStatusError as e:
+                logger.error(
+                    "HTTP error fetching geodata for path %s: %s",
+                    location_path,
+                    e,
+                )
+                logger.error("Response status: %s", e.response.status_code)
+                logger.error("Response text: %s", e.response.text)
+                return {}
+            except httpx.RequestError as e:
+                logger.error(
+                    "Request error fetching geodata for path %s: %s (%s)",
+                    location_path,
+                    e,
+                    type(e).__name__,
+                )
+                return {}
+            except Exception as e:
+                logger.error(
+                    "Error fetching geodata for path %s: %s (%s)",
+                    location_path,
+                    e,
+                    type(e).__name__,
+                )
+                return {}
+
+        return {}
 
     async def close(self):
         """Close HTTP client"""

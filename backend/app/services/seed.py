@@ -4,18 +4,38 @@ from app.models import City, Role
 
 
 def seed_cities(db: Session) -> int:
-    """Seed the 10 V1 launch cities"""
+    """Seed the supported UK cities for this product."""
     cities_data = [
         {"slug": "london", "name": "London", "region": "Greater London", "display_order": 1},
-        {"slug": "manchester", "name": "Manchester", "region": "North West England", "display_order": 2},
-        {"slug": "birmingham", "name": "Birmingham", "region": "West Midlands", "display_order": 3},
+        {"slug": "birmingham", "name": "Birmingham", "region": "West Midlands", "display_order": 2},
+        {"slug": "manchester", "name": "Manchester", "region": "North West England", "display_order": 3},
         {"slug": "leeds", "name": "Leeds", "region": "Yorkshire", "display_order": 4},
-        {"slug": "bristol", "name": "Bristol", "region": "South West England", "display_order": 5},
-        {"slug": "cardiff", "name": "Cardiff", "region": "Wales", "display_order": 6},
-        {"slug": "edinburgh", "name": "Edinburgh", "region": "Scotland", "display_order": 7},
-        {"slug": "glasgow", "name": "Glasgow", "region": "Scotland", "display_order": 8},
-        {"slug": "nottingham", "name": "Nottingham", "region": "East Midlands", "display_order": 9},
-        {"slug": "sheffield", "name": "Sheffield", "region": "Yorkshire", "display_order": 10},
+        {"slug": "liverpool", "name": "Liverpool", "region": "North West England", "display_order": 5},
+        {"slug": "sheffield", "name": "Sheffield", "region": "Yorkshire", "display_order": 6},
+        {"slug": "bristol", "name": "Bristol", "region": "South West England", "display_order": 7},
+        {"slug": "nottingham", "name": "Nottingham", "region": "East Midlands", "display_order": 8},
+        {"slug": "leicester", "name": "Leicester", "region": "East Midlands", "display_order": 9},
+        {"slug": "coventry", "name": "Coventry", "region": "West Midlands", "display_order": 10},
+        {"slug": "newcastle", "name": "Newcastle upon Tyne", "region": "North East England", "display_order": 11},
+        {"slug": "sunderland", "name": "Sunderland", "region": "North East England", "display_order": 12},
+        {"slug": "wolverhampton", "name": "Wolverhampton", "region": "West Midlands", "display_order": 13},
+        {"slug": "derby", "name": "Derby", "region": "East Midlands", "display_order": 14},
+        {"slug": "edinburgh", "name": "Edinburgh", "region": "Scotland", "display_order": 15},
+        {"slug": "glasgow", "name": "Glasgow", "region": "Scotland", "display_order": 16},
+        {"slug": "aberdeen", "name": "Aberdeen", "region": "Scotland", "display_order": 17},
+        {"slug": "dundee", "name": "Dundee", "region": "Scotland", "display_order": 18},
+        {"slug": "cardiff", "name": "Cardiff", "region": "Wales", "display_order": 19},
+        {"slug": "swansea", "name": "Swansea", "region": "Wales", "display_order": 20},
+        {"slug": "newport", "name": "Newport", "region": "Wales", "display_order": 21},
+        {"slug": "belfast", "name": "Belfast", "region": "Northern Ireland", "display_order": 22},
+        {"slug": "derry", "name": "Derry", "region": "Northern Ireland", "display_order": 23},
+        {"slug": "cambridge", "name": "Cambridge", "region": "East of England", "display_order": 24},
+        {"slug": "southampton", "name": "Southampton", "region": "South East England", "display_order": 25},
+        {"slug": "norwich", "name": "Norwich", "region": "East of England", "display_order": 26},
+        {"slug": "reading", "name": "Reading", "region": "South East England", "display_order": 27},
+        {"slug": "oxford", "name": "Oxford", "region": "South East England", "display_order": 28},
+        {"slug": "bournemouth", "name": "Bournemouth", "region": "South West England", "display_order": 29},
+        {"slug": "brighton", "name": "Brighton", "region": "South East England", "display_order": 30},
     ]
 
     count = 0

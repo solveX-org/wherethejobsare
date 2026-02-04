@@ -1,21 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 255, 255, 255;
-  --background-end-rgb: 255, 255, 255;
+@layer base {
+  body {
+    @apply font-sans antialiased;
+  }
+
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
 }
 
-body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
+@layer base {
+  html:not(.dark) .border-slate-200 {
+    border-color: #d7dde6;
+  }
+
+  html:not(.dark) .shadow-sm {
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.08),
+      0 8px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  html:not(.dark) .shadow-md {
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.12),
+      0 14px 28px rgba(15, 23, 42, 0.12);
+  }
+
+  html:not(.dark) .bg-white {
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 10px 24px rgba(15, 23, 42, 0.05);
+  }
+
+  html:not(.dark) input,
+  html:not(.dark) select,
+  html:not(.dark) textarea {
+    border-color: #d7dde6;
+  }
 }
 
 @layer utilities {

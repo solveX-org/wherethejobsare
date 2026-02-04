@@ -413,7 +413,8 @@ class MetricsAggregationService:
 
             # Growth score (0-1)
             trend_6m = self._compute_role_trend(city_slug, role, months=6)
-            growth_score = self._normalize_score(trend_6m, -50, 100) if trend_6m is not None else 0.5
+            # Trend is a ratio (e.g., 0.25 = +25%). Normalize against a reasonable band.
+            growth_score = self._normalize_score(trend_6m, -0.5, 1.0) if trend_6m is not None else 0.5
 
             # Salary score (0-1)
             salary_median = self._get_role_salary(city_slug, role)
@@ -550,7 +551,7 @@ class MetricsAggregationService:
         return (max_role, max_growth) if max_role else (None, None)
 
     def _compute_role_trend(self, city_slug: str, role: str, months: int = 6) -> float:
-        """Compute growth trend for role (percentage change)"""
+        """Compute growth trend for role (ratio change)"""
         cutoff_date = datetime.now().date() - timedelta(days=months * 30)
         midpoint_date = cutoff_date + timedelta(days=months * 15)
 
@@ -577,9 +578,9 @@ class MetricsAggregationService:
         )
 
         if first_half == 0:
-            return 100.0 if second_half > 0 else 0.0
+            return 1.0 if second_half > 0 else 0.0
 
-        return ((second_half - first_half) / first_half) * 100
+        return (second_half - first_half) / first_half
 
     def _get_role_salary(self, city_slug: str, role: str) -> float:
         """Get median salary for role in city"""

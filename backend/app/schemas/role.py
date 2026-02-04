@@ -38,7 +38,43 @@ class RolesListResponse(BaseModel):
     total_count: int
 
 
+class RoleMetricItem(BaseModel):
+    role: str
+    category: str
+    total_jobs: int
+
+
+class CategoryMetricItem(BaseModel):
+    category: str
+    total_jobs: int
+
+
+class RoleMetricsResponse(BaseModel):
+    roles: List[RoleMetricItem]
+    categories: List[CategoryMetricItem]
+    total_count: int
+
+
 class CityRolesResponse(BaseModel):
     city_slug: str
     roles: List[TopRoleResponse]
     total_count: int
+
+
+class RoleCityData(BaseModel):
+    city_slug: str
+    city_name: str
+    job_count: int
+    job_share: float
+    relevance_score: float
+    salary_median: Optional[float] = None
+    trend_6m: Optional[float] = None
+
+
+class RoleDetailResponse(BaseModel):
+    role: str
+    category: str
+    total_jobs: int
+    avg_salary: Optional[float] = None
+    overall_trend_6m: Optional[float] = None
+    cities: List[RoleCityData]

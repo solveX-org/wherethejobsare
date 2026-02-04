@@ -33,6 +33,7 @@ export interface CityDetail {
   last_updated: string;
   data_period_start?: string;
   data_period_end?: string;
+  insight?: string;
 }
 
 export interface RelevanceBreakdown {
@@ -65,4 +66,23 @@ export interface CompareData {
   city_a: CitySummary;
   city_b: CitySummary;
   insight: string;
+}
+
+export interface RoleCityData {
+  city_slug: string;
+  city_name: string;
+  job_count: number;
+  job_share: number;
+  relevance_score: number;
+  salary_median?: number;
+  trend_6m?: number;
+}
+
+export interface RoleDetail {
+  role: string;
+  category: string;
+  total_jobs: number;
+  avg_salary?: number;
+  overall_trend_6m?: number;
+  cities: RoleCityData[];
 }
