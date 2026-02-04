@@ -21,7 +21,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-async def run_ingestion(city_slug: str = None):
+async def run_ingestion(
+    city_slug: str = None,
+    days_ago: int | None = None,
+    max_results: int | None = None,
+):
     """
     Run job ingestion from Adzuna API
 
@@ -63,7 +67,11 @@ async def run_ingestion(city_slug: str = None):
 
         # Run ingestion
         logger.info("\nStarting ingestion from Adzuna...")
-        jobs_ingested = await ingestion_service.ingest_from_adzuna(city_slug=city_slug)
+        jobs_ingested = await ingestion_service.ingest_from_adzuna(
+            city_slug=city_slug,
+            days_ago=days_ago,
+            max_results=max_results,
+        )
 
         # Get stats after ingestion
         stats_after = await ingestion_service.get_ingestion_stats()
@@ -101,11 +109,27 @@ def main():
         help="City slug to ingest (e.g., 'london', 'manchester'). If not specified, ingests all cities.",
         default=None,
     )
+    parser.add_argument(
+        "--days-ago",
+        type=int,
+        help="Override max days old for Adzuna query.",
+        default=None,
+    )
+    parser.add_argument(
+        "--max-results",
+        type=int,
+        help="Override max results per city for Adzuna query.",
+        default=None,
+    )
 
     args = parser.parse_args()
 
     try:
-        asyncio.run(run_ingestion(city_slug=args.city))
+        asyncio.run(run_ingestion(
+            city_slug=args.city,
+            days_ago=args.days_ago,
+            max_results=args.max_results,
+        ))
     except KeyboardInterrupt:
         logger.info("\n\nIngestion interrupted by user")
         sys.exit(1)

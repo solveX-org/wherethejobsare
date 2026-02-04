@@ -35,12 +35,60 @@ class JobIngestionService:
         logger.info("Adzuna API client initialized")
         return True
 
-    async def ingest_from_adzuna(self, city_slug: Optional[str] = None) -> int:
+    async def ingest_city(
+        self,
+        city: City,
+        days_ago: Optional[int] = None,
+        max_results: Optional[int] = None,
+    ) -> int:
+        """Ingest jobs for a single city."""
+        if not self.adzuna_client:
+            logger.error("Adzuna client not initialized")
+            return 0
+
+        days = days_ago if days_ago is not None else settings.ADZUNA_MAX_DAYS_OLD
+        max_count = max_results if max_results is not None else settings.ADZUNA_MAX_RESULTS_PER_CITY
+
+        logger.info(f"Fetching jobs for {city.name} ({city.slug})")
+
+        try:
+            jobs = await self.adzuna_client.fetch_all_jobs_for_city(
+                city=city.slug,
+                max_results=max_count,
+                days_ago=days,
+                city_name=city.name,
+            )
+
+            ingested = 0
+            for adzuna_job in jobs:
+                transformed_job = self.adzuna_client.transform_to_standard_format(
+                    adzuna_job
+                )
+
+                if self._should_ingest(transformed_job):
+                    self._save_job_posting(transformed_job, city.slug)
+                    ingested += 1
+
+            logger.info(f"Ingested {len(jobs)} jobs for {city.name}")
+            return ingested
+
+        except Exception as e:
+            logger.error(f"Error ingesting jobs for {city.name}: {e}")
+            return 0
+
+    async def ingest_from_adzuna(
+        self,
+        city_slug: Optional[str] = None,
+        days_ago: Optional[int] = None,
+        max_results: Optional[int] = None,
+    ) -> int:
         """
         Ingest jobs from Adzuna API
 
         Args:
             city_slug: Optional specific city to ingest. If None, ingests all cities.
+            days_ago: Optional override for max days old.
+            max_results: Optional override for max results per city.
 
         Returns:
             The number of jobs ingested
@@ -65,32 +113,11 @@ class JobIngestionService:
         total_ingested = 0
 
         for city in cities:
-            logger.info(f"Fetching jobs for {city.name} ({city.slug})")
-
-            try:
-                # Fetch jobs for this city
-                jobs = await self.adzuna_client.fetch_all_jobs_for_city(
-                    city=city.slug,
-                    max_results=settings.ADZUNA_MAX_RESULTS_PER_CITY,
-                    days_ago=settings.ADZUNA_MAX_DAYS_OLD,
-                    city_name=city.name,
-                )
-
-                # Transform and save jobs
-                for adzuna_job in jobs:
-                    transformed_job = self.adzuna_client.transform_to_standard_format(
-                        adzuna_job
-                    )
-
-                    if self._should_ingest(transformed_job):
-                        self._save_job_posting(transformed_job, city.slug)
-                        total_ingested += 1
-
-                logger.info(f"Ingested {len(jobs)} jobs for {city.name}")
-
-            except Exception as e:
-                logger.error(f"Error ingesting jobs for {city.name}: {e}")
-                continue
+            total_ingested += await self.ingest_city(
+                city=city,
+                days_ago=days_ago,
+                max_results=max_results,
+            )
 
         self.db.commit()
         logger.info(f"Total jobs ingested from Adzuna: {total_ingested}")
