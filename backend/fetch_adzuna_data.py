@@ -35,11 +35,13 @@ async def main(months: int = 24):
     try:
         aggregation_service = MetricsAggregationService(db)
         results = await aggregation_service.fetch_all_adzuna_data(months=months)
+        metrics_results = aggregation_service.compute_all_metrics()
 
         logger.info("=" * 60)
         logger.info("Analytical Data Computation Complete!")
         logger.info(f"✓ Successful: {results['success']} cities")
         logger.info(f"✗ Failed: {results['failed']} cities")
+        logger.info(f"City metrics updated: {metrics_results['city_metrics']}")
         logger.info("=" * 60)
 
         if results['failed'] > 0:

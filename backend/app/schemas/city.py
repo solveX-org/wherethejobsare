@@ -11,7 +11,7 @@ class CityListItem(BaseModel):
     total_jobs: int
     top_category: Optional[str] = None
     median_salary: Optional[float] = None
-    last_updated: datetime
+    last_updated: Optional[datetime] = None
 
     class Config:
         from_attributes = True
@@ -36,6 +36,7 @@ class CityDetailResponse(BaseModel):
     last_updated: datetime
     data_period_start: Optional[date] = None
     data_period_end: Optional[date] = None
+    insight: Optional[str] = None
 
     class Config:
         from_attributes = True

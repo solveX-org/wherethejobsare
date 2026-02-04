@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { City, CityDetail, TopRole, CompareData } from '@/types';
+import type { City, CityDetail, TopRole, CompareData, RoleDetail } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const API_V1 = `${API_URL}/v1`;
@@ -12,8 +12,10 @@ const api = axios.create({
 });
 
 export const cityApi = {
-  async getCities(): Promise<City[]> {
-    const response = await api.get('/cities');
+  async getCities(limit: number = 5000): Promise<City[]> {
+    const response = await api.get('/cities', {
+      params: { limit },
+    });
     return response.data.cities;
   },
 
@@ -68,6 +70,32 @@ export const cityApi = {
 
   async getCitySalaryDistribution(citySlug: string): Promise<any> {
     const response = await api.get(`/cities/${citySlug}/salary-distribution`);
+    return response.data;
+  },
+
+  async getRoleDetail(roleSlug: string): Promise<RoleDetail> {
+    const response = await api.get(`/roles/${roleSlug}`);
+    return response.data;
+  },
+
+  async globalSearch(query: string, limit: number = 10): Promise<any> {
+    const response = await api.get('/search', {
+      params: { q: query, limit },
+    });
+    return response.data;
+  },
+
+  async getRoles(category?: string, limit: number = 500): Promise<any> {
+    const response = await api.get('/roles', {
+      params: { category, limit },
+    });
+    return response.data;
+  },
+
+  async getRoleMetrics(category?: string, limit: number = 500): Promise<any> {
+    const response = await api.get('/roles/metrics', {
+      params: { category, limit },
+    });
     return response.data;
   },
 };

@@ -73,6 +73,7 @@ class JobIngestionService:
                     city=city.slug,
                     max_results=settings.ADZUNA_MAX_RESULTS_PER_CITY,
                     days_ago=settings.ADZUNA_MAX_DAYS_OLD,
+                    city_name=city.name,
                 )
 
                 # Transform and save jobs

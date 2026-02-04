@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from app.core.database import get_db
@@ -20,23 +21,24 @@ router = APIRouter()
 
 @router.get("", response_model=CityResponse)
 def list_cities(
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: Optional[int] = Query(default=None, ge=1, le=5000),
     db: Session = Depends(get_db)
 ):
     """Get list of supported cities with headline stats"""
-    cache_key = f"cities:list:{limit}"
+    cache_key = f"cities:list:{limit or 'all'}"
     cached = get_cache(cache_key)
     if cached:
         return cached
 
-    # Query cities with their metrics
-    cities_data = (
+    # Query cities with their metrics (left join to show all cities)
+    cities_query = (
         db.query(City, CityMetrics)
-        .join(CityMetrics, City.slug == CityMetrics.city_slug)
+        .outerjoin(CityMetrics, City.slug == CityMetrics.city_slug)
         .order_by(City.display_order, City.name)
-        .limit(limit)
-        .all()
     )
+    if limit:
+        cities_query = cities_query.limit(limit)
+    cities_data = cities_query.all()
 
     cities = []
     for city, metrics in cities_data:
@@ -44,13 +46,14 @@ def list_cities(
             slug=city.slug,
             name=city.name,
             region=city.region,
-            total_jobs=metrics.total_jobs,
-            top_category=metrics.top_category,
-            median_salary=metrics.median_salary,
-            last_updated=metrics.last_updated
+            total_jobs=metrics.total_jobs if metrics else 0,
+            top_category=metrics.top_category if metrics else None,
+            median_salary=metrics.median_salary if metrics else None,
+            last_updated=metrics.last_updated if metrics else None
         ))
 
-    response = CityResponse(cities=cities, total_count=len(cities))
+    total_count = db.query(City).count()
+    response = CityResponse(cities=cities, total_count=total_count)
     set_cache(cache_key, response.model_dump())
     return response
 
@@ -72,10 +75,22 @@ def get_city_detail(
     if not city:
         raise HTTPException(status_code=404, detail=f"City '{city_slug}' not found")
 
-    # Get metrics
+    # Get metrics (allow empty metrics to keep UI functional)
     metrics = db.query(CityMetrics).filter(CityMetrics.city_slug == city_slug).first()
     if not metrics:
-        raise HTTPException(status_code=404, detail=f"No data available for city '{city_slug}'")
+        metrics = CityMetrics(
+            city_slug=city.slug,
+            total_jobs=0,
+            top_category=None,
+            top_category_share=None,
+            fastest_growing_role=None,
+            fastest_growing_role_growth=None,
+            median_salary=None,
+            category_shares={},
+            last_updated=datetime.now(),
+            data_period_start=None,
+            data_period_end=None,
+        )
 
     # Get timeseries
     timeseries_query = (
@@ -109,6 +124,22 @@ def get_city_detail(
         median_salary=metrics.median_salary
     )
 
+    # Generate insight
+    insight = None
+    if metrics.fastest_growing_role and metrics.fastest_growing_role_growth and metrics.top_category:
+        growth_pct = metrics.fastest_growing_role_growth * 100
+        # Format large percentages as "k%" for readability
+        if abs(growth_pct) > 999:
+            growth_str = f"{growth_pct/1000:+.1f}k%"
+        else:
+            growth_str = f"{growth_pct:+.1f}%"
+
+        if metrics.top_category_share:
+            top_cat_pct = round(metrics.top_category_share * 100, 1)
+            insight = f"The {city.name} job market shows strong demand for <span class='text-primary font-bold'>{metrics.top_category}</span> roles ({top_cat_pct}% of market), with <span class='text-primary font-bold'>{metrics.fastest_growing_role}</span> experiencing the fastest growth at <span class='text-primary font-bold'>{growth_str}</span> over 6 months."
+        else:
+            insight = f"The {city.name} job market is led by <span class='text-primary font-bold'>{metrics.top_category}</span>, with <span class='text-primary font-bold'>{metrics.fastest_growing_role}</span> showing impressive growth of <span class='text-primary font-bold'>{growth_str}</span> over the past 6 months."
+
     response = CityDetailResponse(
         slug=city.slug,
         name=city.name,
@@ -118,7 +149,8 @@ def get_city_detail(
         timeseries=timeseries,
         last_updated=metrics.last_updated,
         data_period_start=metrics.data_period_start,
-        data_period_end=metrics.data_period_end
+        data_period_end=metrics.data_period_end,
+        insight=insight
     )
 
     set_cache(cache_key, response.model_dump())
