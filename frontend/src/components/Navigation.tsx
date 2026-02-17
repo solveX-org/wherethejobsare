@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import ThemeToggle from './ThemeToggle';
 import GlobalSearch from './GlobalSearch';
 
@@ -15,8 +16,8 @@ export default function Navigation() {
         <div className="h-16 flex items-center justify-between gap-4">
           {/* Logo */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            <Link href="/" className="text-lg sm:text-xl font-bold tracking-tight hover:text-primary transition-colors">
-              WhereTheJobsAre
+            <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+              <Image src="/logo.png" alt="WhereTheJobsAre" width={220} height={32} className="h-8 w-auto" priority />
             </Link>
           </div>
 

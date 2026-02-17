@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
 import Link from 'next/link';
+import Image from 'next/image';
 import { GA_MEASUREMENT_ID } from '@/lib/gtag';
 import Analytics from '@/components/Analytics';
 import Navigation from '@/components/Navigation';
@@ -9,6 +10,16 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'WhereTheJobsAre - Find the Best Cities for Your Career',
   description: 'Discover which UK cities have the most demand for your role',
+  icons: {
+    icon: [
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: { url: '/apple-touch-icon.png' },
+    other: [
+      { rel: 'manifest', url: '/site.webmanifest' },
+    ],
+  },
 };
 
 export default function RootLayout({
@@ -67,12 +78,9 @@ export default function RootLayout({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
               <div className="md:col-span-2">
                 <div className="flex items-center gap-2 mb-6">
-                  <div className="text-primary">
-                    {/* <svg className="size-6" fill="none" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M13.8261 17.4264C16.7203 18.1174 20.2244 18.5217 24 18.5217C27.7756 18.5217 31.2797 18.1174 34.1739 17.4264C36.9144 16.7722 39.9967 15.2331 41.3563 14.1648L24.8486 40.6391C24.4571 41.267 23.5429 41.267 23.1514 40.6391L6.64374 14.1648C8.00331 15.2331 11.0856 16.7722 13.8261 17.4264Z" fill="currentColor" />
-                    </svg> */}
-                  </div>
-                  <Link href="/" className="text-lg font-bold hover:text-primary transition-colors">WhereTheJobsAre</Link>
+                  <Link href="/" className="hover:opacity-80 transition-opacity">
+                    <Image src="/logo.png" alt="WhereTheJobsAre" width={220} height={32} className="h-8 w-auto" />
+                  </Link>
                 </div>
                 <p className="text-slate-500 dark:text-slate-400 max-w-[400px] mb-6 leading-relaxed">
                   Real-time UK job market insights. Empowering job seekers with data-driven city and role intelligence.
