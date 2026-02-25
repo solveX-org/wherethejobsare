@@ -9,6 +9,7 @@ import logging
 from app.core.database import SessionLocal
 from app.models import City
 from app.services.ingestion import JobIngestionService
+from app.core.cache import clear_cache_pattern
 
 logging.basicConfig(
     level=logging.INFO,
@@ -84,6 +85,12 @@ async def main():
         save_state({"next_index": next_index})
         logger.info("Backfill cities: %s", ", ".join(backfill_cities))
         logger.info("Backfill ingested %s jobs", backfill_total)
+
+        # Clear Redis cache so new data appears immediately
+        logger.info("Clearing Redis cache...")
+        cleared = clear_cache_pattern("*")
+        if cleared > 0:
+            logger.info("Cleared %s cache keys", cleared)
 
     finally:
         await ingestion_service.close()
