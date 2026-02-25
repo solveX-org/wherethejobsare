@@ -30,7 +30,7 @@ This setup uses:
 
 ```bash
 # Navigate to project
-cd ~/city-job
+cd /var/www/city-job
 
 # Backend setup
 cd backend
@@ -60,7 +60,7 @@ deactivate
 
 ```bash
 # Frontend setup
-cd ~/city-job/frontend
+cd /var/www/city-job/frontend
 npm install
 
 # Configure environment for production
@@ -89,7 +89,7 @@ npm start -- -p 3001
 ## Step 2: Ingest Job Data (2 minutes)
 
 ```bash
-cd ~/city-job/backend
+cd /var/www/city-job/backend
 source venv/bin/activate
 
 # Test Adzuna connection
@@ -118,7 +118,7 @@ deactivate
 ### Create Logs Directory
 
 ```bash
-mkdir -p ~/city-job/logs
+mkdir -p /var/www/city-job/logs
 ```
 
 ### Backend Service
@@ -136,17 +136,17 @@ After=network.target
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
-WorkingDirectory=/home/ubuntu/city-job/backend
-Environment="PATH=/home/ubuntu/city-job/backend/venv/bin"
-ExecStart=/home/ubuntu/city-job/backend/venv/bin/python main.py
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/city-job/backend
+Environment="PATH=/var/www/city-job/backend/venv/bin"
+ExecStart=/var/www/city-job/backend/venv/bin/python main.py
 Restart=always
 RestartSec=10
 
 # Logging
-StandardOutput=append:/home/ubuntu/city-job/logs/backend.log
-StandardError=append:/home/ubuntu/city-job/logs/backend-error.log
+StandardOutput=append:/var/www/city-job/logs/backend.log
+StandardError=append:/var/www/city-job/logs/backend-error.log
 
 [Install]
 WantedBy=multi-user.target
@@ -167,19 +167,19 @@ After=network.target cityjob-backend.service
 
 [Service]
 Type=simple
-User=ubuntu
-Group=ubuntu
-WorkingDirectory=/home/ubuntu/city-job/frontend
-Environment="PATH=/home/ubuntu/.nvm/versions/node/v18.20.5/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/city-job/frontend
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
 Environment="NODE_ENV=production"
 Environment="PORT=3001"
-ExecStart=/home/ubuntu/.nvm/versions/node/v18.20.5/bin/npm start -- -p 3001
+ExecStart=/usr/bin/npm start -- -p 3001
 Restart=always
 RestartSec=10
 
 # Logging
-StandardOutput=append:/home/ubuntu/city-job/logs/frontend.log
-StandardError=append:/home/ubuntu/city-job/logs/frontend-error.log
+StandardOutput=append:/var/www/city-job/logs/frontend.log
+StandardError=append:/var/www/city-job/logs/frontend-error.log
 
 [Install]
 WantedBy=multi-user.target
@@ -386,7 +386,7 @@ sudo systemctl reload nginx
 If using Option B (IP-only setup), update frontend to use relative API URL:
 
 ```bash
-nano ~/city-job/frontend/.env.local
+nano /var/www/city-job/frontend/.env.local
 ```
 
 Change to:
@@ -396,7 +396,7 @@ NEXT_PUBLIC_API_URL=http://your-server-ip
 
 Then rebuild and restart frontend:
 ```bash
-cd ~/city-job/frontend
+cd /var/www/city-job/frontend
 npm run build
 sudo systemctl restart cityjob-frontend
 ```
@@ -462,7 +462,7 @@ sudo certbot certificates
 ### Update Frontend for HTTPS
 
 ```bash
-nano ~/city-job/frontend/.env.local
+nano /var/www/city-job/frontend/.env.local
 ```
 
 Change to HTTPS:
@@ -472,7 +472,7 @@ NEXT_PUBLIC_API_URL=https://api.cityjob.yourdomain.com
 
 Rebuild and restart:
 ```bash
-cd ~/city-job/frontend
+cd /var/www/city-job/frontend
 npm run build
 sudo systemctl restart cityjob-frontend
 ```
@@ -546,7 +546,7 @@ sudo systemctl stop cityjob-frontend
 sudo systemctl stop cityjob-backend
 
 # 2. Pull latest changes
-cd ~/city-job
+cd /var/www/city-job
 git pull
 
 # 3. Update backend
@@ -599,10 +599,10 @@ The backend runs a scheduler automatically.
 
 ```bash
 # Check schedule in .env (default: daily at 2 AM)
-grep DATA_REFRESH_SCHEDULE ~/city-job/backend/.env
+grep DATA_REFRESH_SCHEDULE /var/www/city-job/backend/.env
 
 # Change schedule if needed
-nano ~/city-job/backend/.env
+nano /var/www/city-job/backend/.env
 # Example: Every 6 hours
 # DATA_REFRESH_SCHEDULE=0 */6 * * *
 
@@ -617,7 +617,7 @@ sudo systemctl restart cityjob-backend
 crontab -e
 
 # Add this line to run ingestion daily at 2 AM
-0 2 * * * cd /home/ubuntu/city-job/backend && /home/ubuntu/city-job/backend/venv/bin/python run_ingestion.py >> /home/ubuntu/city-job/logs/ingestion.log 2>&1
+0 2 * * * cd /var/www/city-job/backend && /var/www/city-job/backend/venv/bin/python run_ingestion.py >> /var/www/city-job/logs/ingestion.log 2>&1
 ```
 
 ---
@@ -628,18 +628,18 @@ crontab -e
 
 ```bash
 # Manual backup
-cp ~/city-job/backend/cityjob.db ~/city-job/backend/cityjob.db.backup-$(date +%Y%m%d)
+cp /var/www/city-job/backend/cityjob.db /var/www/city-job/backend/cityjob.db.backup-$(date +%Y%m%d)
 
 # Automated daily backup (cron)
 crontab -e
 # Add:
-0 3 * * * cp /home/ubuntu/city-job/backend/cityjob.db /home/ubuntu/city-job/backend/cityjob.db.backup-$(date +\%Y\%m\%d)
+0 3 * * * cp /var/www/city-job/backend/cityjob.db /var/www/city-job/backend/cityjob.db.backup-$(date +\%Y\%m\%d)
 ```
 
 ### View Database Stats
 
 ```bash
-cd ~/city-job/backend
+cd /var/www/city-job/backend
 source venv/bin/activate
 python -c "
 from app.core.database import SessionLocal
@@ -660,7 +660,7 @@ deactivate
 
 ```bash
 # CAUTION: This deletes all data
-cd ~/city-job/backend
+cd /var/www/city-job/backend
 source venv/bin/activate
 rm cityjob.db
 alembic upgrade head
@@ -750,16 +750,16 @@ sudo tail -f /var/log/letsencrypt/letsencrypt.log
 
 ```bash
 # Check NEXT_PUBLIC_API_URL in frontend
-cat ~/city-job/frontend/.env.local
+cat /var/www/city-job/frontend/.env.local
 
 # Check CORS settings in backend
-grep BACKEND_CORS_ORIGINS ~/city-job/backend/.env
+grep BACKEND_CORS_ORIGINS /var/www/city-job/backend/.env
 
 # Should include your frontend domain
 # Example: BACKEND_CORS_ORIGINS=["https://cityjob.yourdomain.com"]
 
 # Update and restart
-nano ~/city-job/backend/.env
+nano /var/www/city-job/backend/.env
 sudo systemctl restart cityjob-backend
 ```
 
@@ -792,7 +792,7 @@ sudo systemctl start redis-server
 sudo systemctl enable redis-server
 
 # Update .env
-nano ~/city-job/backend/.env
+nano /var/www/city-job/backend/.env
 # Change: REDIS_ENABLED=true
 
 # Restart backend
@@ -833,30 +833,58 @@ sudo systemctl reload nginx
 For production with high concurrency:
 
 ```bash
-# Install and setup PostgreSQL
+# Install PostgreSQL and dependencies
+sudo apt-get update
 sudo apt-get install -y postgresql postgresql-contrib
 
-# Create database
+# Install Python PostgreSQL adapter
+cd /var/www/city-job/backend
+source venv/bin/activate
+pip install psycopg2-binary
+deactivate
+
+# Create database and user with proper permissions
 sudo -u postgres psql << EOF
 CREATE DATABASE cityjob;
 CREATE USER cityjob WITH PASSWORD 'cityjob';
 GRANT ALL PRIVILEGES ON DATABASE cityjob TO cityjob;
-\q
+ALTER DATABASE cityjob OWNER TO cityjob;
 EOF
 
-# Backup SQLite data first
-cp ~/city-job/backend/cityjob.db ~/city-job/backend/cityjob.db.backup
+# Grant schema permissions (required for PostgreSQL 15+)
+sudo -u postgres psql -d cityjob << EOF
+GRANT USAGE, CREATE ON SCHEMA public TO cityjob;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO cityjob;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO cityjob;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON TABLES TO cityjob;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL PRIVILEGES ON SEQUENCES TO cityjob;
+ALTER SCHEMA public OWNER TO cityjob;
+EOF
+
+# Backup SQLite data first (if migrating from SQLite)
+cp /var/www/city-job/backend/cityjob.db /var/www/city-job/backend/cityjob.db.backup
 
 # Update .env
-nano ~/city-job/backend/.env
-# Change:
+nano /var/www/city-job/backend/.env
+# Change these lines:
 # DATABASE_TYPE=postgresql
 # DATABASE_URL=postgresql://cityjob:cityjob@localhost:5432/cityjob
 
-# Run migrations
-cd ~/city-job/backend
+# Regenerate migrations for PostgreSQL
+cd /var/www/city-job/backend
 source venv/bin/activate
+
+# Backup old SQLite migrations
+mv alembic/versions alembic/versions.sqlite-backup
+mkdir alembic/versions
+
+# Generate fresh PostgreSQL-compatible migrations
+alembic revision --autogenerate -m "Initial PostgreSQL migration"
+
+# Apply migrations
 alembic upgrade head
+
+# Seed cities and run ingestion
 python seed_database.py
 python run_ingestion.py
 deactivate
@@ -864,6 +892,8 @@ deactivate
 # Restart backend
 sudo systemctl restart cityjob-backend
 ```
+
+**Note:** The migration regeneration step is crucial because SQLite and PostgreSQL use different SQL syntax (e.g., `datetime('now')` vs `CURRENT_TIMESTAMP`). Always regenerate migrations when switching database types.
 
 ---
 
@@ -880,7 +910,7 @@ sudo nano /etc/logrotate.d/cityjob
 
 Paste:
 ```
-/home/ubuntu/city-job/logs/*.log {
+/var/www/city-job/logs/*.log {
     daily
     rotate 7
     compress
@@ -909,7 +939,7 @@ Paste:
 Create a simple health check:
 
 ```bash
-nano ~/city-job/healthcheck.sh
+nano /var/www/city-job/healthcheck.sh
 ```
 
 Paste:
@@ -934,7 +964,7 @@ curl -s http://localhost:3001 > /dev/null && echo "  ✓ Frontend responding" ||
 # Check database
 echo ""
 echo "Database:"
-cd ~/city-job/backend
+cd /var/www/city-job/backend
 source venv/bin/activate 2>/dev/null
 JOB_COUNT=$(python -c "
 from app.core.database import SessionLocal
@@ -958,10 +988,10 @@ echo "==========================="
 
 Make it executable:
 ```bash
-chmod +x ~/city-job/healthcheck.sh
+chmod +x /var/www/city-job/healthcheck.sh
 
 # Run it
-~/city-job/healthcheck.sh
+/var/www/city-job/healthcheck.sh
 ```
 
 ---
@@ -986,8 +1016,8 @@ Storage breakdown:
 
 ```bash
 # 1. Secure environment files
-chmod 600 ~/city-job/backend/.env
-chmod 600 ~/city-job/frontend/.env.local
+chmod 600 /var/www/city-job/backend/.env
+chmod 600 /var/www/city-job/frontend/.env.local
 
 # 2. Enable firewall
 sudo ufw enable
@@ -1044,20 +1074,20 @@ sudo systemctl status cityjob-backend cityjob-frontend nginx
 sudo systemctl restart cityjob-backend cityjob-frontend nginx
 
 # View logs
-tail -f ~/city-job/logs/*.log
+tail -f /var/www/city-job/logs/*.log
 sudo tail -f /var/log/nginx/cityjob-*.log
 
 # Health check
-~/city-job/healthcheck.sh
+/var/www/city-job/healthcheck.sh
 
 # Database stats
-cd ~/city-job/backend && source venv/bin/activate && python -c "from app.core.database import SessionLocal; from app.models import JobPosting; db = SessionLocal(); print(f'Jobs: {db.query(JobPosting).count()}'); db.close()"
+cd /var/www/city-job/backend && source venv/bin/activate && python -c "from app.core.database import SessionLocal; from app.models import JobPosting; db = SessionLocal(); print(f'Jobs: {db.query(JobPosting).count()}'); db.close()"
 
 # Test API
 curl http://localhost/v1/cities
 
 # Update application
-cd ~/city-job && git pull && sudo systemctl restart cityjob-backend cityjob-frontend
+cd /var/www/city-job && git pull && sudo systemctl restart cityjob-backend cityjob-frontend
 ```
 
 ---
