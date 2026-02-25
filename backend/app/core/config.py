@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "allow"  # Allow extra fields like ADZUNA_APP_ID_1, etc.
 
 
 settings = Settings()
