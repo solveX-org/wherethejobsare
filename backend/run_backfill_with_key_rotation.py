@@ -11,7 +11,10 @@ import environ
 from app.core.database import SessionLocal
 from app.models import City
 from app.services.ingestion import JobIngestionService
+from app.services.normalization import JobNormalizationService
+from app.services.aggregation import MetricsAggregationService
 from app.core.cache import clear_cache_pattern
+from app.core.config import settings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -145,15 +148,33 @@ async def main():
 
         logger.info(f"Backfill cities: {', '.join(backfill_cities)}")
         logger.info(f"Backfill ingested {backfill_total} jobs")
-        logger.info(f"Total ingested this run: {refresh_total + backfill_total} jobs")
+        logger.info(f"Total ingested: {refresh_total + backfill_total} jobs")
+
+        # Step 2: Normalization
+        logger.info("Step 2: Normalizing job postings...")
+        normalization_service = JobNormalizationService(db)
+        normalized = normalization_service.normalize_all_pending(batch_size=settings.BATCH_SIZE)
+        logger.info(f"Normalized {normalized} jobs")
+
+        # Step 3: Aggregation (compute metrics)
+        logger.info("Step 3: Computing city metrics...")
+        aggregation_service = MetricsAggregationService(db)
+        metrics_results = aggregation_service.compute_all_metrics()
+        logger.info(f"Computed metrics for {metrics_results.get('city_metrics', 0)} cities")
+
+        # Step 4: Fetch Adzuna historical data
+        logger.info("Step 4: Fetching Adzuna historical data...")
+        adzuna_results = await aggregation_service.fetch_all_adzuna_data(months=24)
+        logger.info(f"Adzuna data: {adzuna_results.get('success', 0)} successful, "
+                   f"{adzuna_results.get('failed', 0)} failed")
 
         # Clear Redis cache so new data appears immediately
         logger.info("Clearing Redis cache...")
         cleared = clear_cache_pattern("*")
         if cleared > 0:
             logger.info(f"Cleared {cleared} cache keys")
-        else:
-            logger.info("No cache to clear or Redis not enabled")
+
+        logger.info("✅ Full pipeline completed successfully!")
 
     finally:
         await ingestion_service.close()

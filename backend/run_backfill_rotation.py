@@ -9,7 +9,10 @@ import logging
 from app.core.database import SessionLocal
 from app.models import City
 from app.services.ingestion import JobIngestionService
+from app.services.normalization import JobNormalizationService
+from app.services.aggregation import MetricsAggregationService
 from app.core.cache import clear_cache_pattern
+from app.core.config import settings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -85,12 +88,34 @@ async def main():
         save_state({"next_index": next_index})
         logger.info("Backfill cities: %s", ", ".join(backfill_cities))
         logger.info("Backfill ingested %s jobs", backfill_total)
+        logger.info("Total ingested: %s jobs", refresh_total + backfill_total)
+
+        # Step 2: Normalization
+        logger.info("Step 2: Normalizing job postings...")
+        normalization_service = JobNormalizationService(db)
+        normalized = normalization_service.normalize_all_pending(batch_size=settings.BATCH_SIZE)
+        logger.info("Normalized %s jobs", normalized)
+
+        # Step 3: Aggregation (compute metrics)
+        logger.info("Step 3: Computing city metrics...")
+        aggregation_service = MetricsAggregationService(db)
+        metrics_results = aggregation_service.compute_all_metrics()
+        logger.info("Computed metrics for %s cities", metrics_results.get('city_metrics', 0))
+
+        # Step 4: Fetch Adzuna historical data
+        logger.info("Step 4: Fetching Adzuna historical data...")
+        adzuna_results = await aggregation_service.fetch_all_adzuna_data(months=24)
+        logger.info("Adzuna data: %s successful, %s failed",
+                   adzuna_results.get('success', 0),
+                   adzuna_results.get('failed', 0))
 
         # Clear Redis cache so new data appears immediately
         logger.info("Clearing Redis cache...")
         cleared = clear_cache_pattern("*")
         if cleared > 0:
             logger.info("Cleared %s cache keys", cleared)
+
+        logger.info("✅ Full pipeline completed successfully!")
 
     finally:
         await ingestion_service.close()
