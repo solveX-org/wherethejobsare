@@ -206,7 +206,11 @@ class MetricsAggregationService:
         city = self.db.query(City).filter(City.slug == city_slug).first()
         data = await self._adzuna.get_histogram(city_slug, months=months, city_name=city.name if city else None)
         # Values are average salaries in GBP, keyed "YYYY-MM"
-        return {k[:7]: round(v) for k, v in (data.get("month") or {}).items() if v}
+        history = {k[:7]: round(v) for k, v in (data.get("month") or {}).items() if v}
+        # Adzuna's history includes the current, incomplete month. Its partial average is
+        # not comparable with full months, so drop it rather than distort the last chart point.
+        current_month = datetime.utcnow().strftime("%Y-%m")
+        return {month: value for month, value in history.items() if month != current_month}
 
     async def fetch_and_store_adzuna_data(self, city_slug: str, months: int = 24) -> bool:
         """
