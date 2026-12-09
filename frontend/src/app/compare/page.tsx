@@ -109,16 +109,16 @@ export default function ComparePage() {
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark">
-      <main className="flex-1 flex flex-col items-center py-8 px-4 sm:px-10 lg:px-40 max-w-[1440px] mx-auto w-full">
+      <main className="flex-1 flex flex-col items-center py-12 md:py-16 px-6 max-w-[1280px] mx-auto w-full">
         {/* Page Heading */}
         <div className="flex flex-col gap-3 w-full mb-8">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-slate-900 dark:text-white text-4xl font-black leading-tight tracking-tight">
-                City Market Comparison
+              <h1 className="text-ink dark:text-white text-4xl md:text-6xl font-extrabold leading-tight tracking-tight">
+                Compare cities
               </h1>
               <p className="text-slate-500 dark:text-slate-400 text-lg font-normal leading-normal mt-2">
-                Analyze and contrast job market dynamics across UK cities side-by-side.
+                Pick up to five cities and see vacancies, pay and top roles side by side.
               </p>
             </div>
             {cityData.size >= 2 && (
@@ -136,7 +136,7 @@ export default function ComparePage() {
                     params: { cities: selectedCities.join(','), format: 'excel' },
                   });
                 }}
-                className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm rounded-lg transition-colors"
+                className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
               >
                 <span className="material-symbols-outlined text-lg">download</span>
                 Export Excel
@@ -157,7 +157,7 @@ export default function ComparePage() {
                     params: { cities: selectedCities.join(','), format: 'pdf' },
                   });
                 }}
-                className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold text-sm rounded-lg transition-colors"
+                className="flex-shrink-0 flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
               >
                 <span className="material-symbols-outlined text-lg">picture_as_pdf</span>
                 Export PDF
@@ -167,7 +167,7 @@ export default function ComparePage() {
         </div>
 
         {/* Selection Bar */}
-        <div className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 mb-10 shadow-sm">
+        <div className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 mb-10">
           <div className="space-y-4">
             {/* City Selectors */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -183,7 +183,7 @@ export default function ComparePage() {
                     {selectedCities.length > 2 && (
                       <button
                         onClick={() => removeCity(index)}
-                        className="text-red-500 hover:text-red-700 transition-colors"
+                        className="text-slate-400 hover:text-red-500 transition-colors"
                       >
                         <span className="material-symbols-outlined text-sm">close</span>
                       </button>
@@ -193,7 +193,7 @@ export default function ComparePage() {
                     <select
                       value={citySlug}
                       onChange={(e) => updateCity(index, e.target.value)}
-                      className="form-select flex w-full rounded-lg dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 h-12 px-4 text-sm font-normal appearance-none cursor-pointer"
+                      className="form-select flex w-full rounded-xl dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 h-12 px-4 text-sm font-normal appearance-none cursor-pointer"
                     >
                       <option value="">Select a city</option>
                       {cities.map((city) => (
@@ -214,7 +214,7 @@ export default function ComparePage() {
                 <div className="flex items-end">
                   <button
                     onClick={addCity}
-                    className="w-full h-12 border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg hover:border-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-primary font-semibold"
+                    className="w-full h-12 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl hover:border-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 hover:text-primary font-semibold"
                   >
                     <span className="material-symbols-outlined text-sm">add</span>
                     Add City
@@ -234,7 +234,7 @@ export default function ComparePage() {
                     <select
                       value={filterRole}
                       onChange={(e) => setFilterRole(e.target.value)}
-                      className="form-select flex w-full rounded-lg dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 h-12 px-4 text-sm font-normal appearance-none cursor-pointer"
+                      className="form-select flex w-full rounded-xl dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 h-12 px-4 text-sm font-normal appearance-none cursor-pointer"
                     >
                       <option value="">All Categories</option>
                       {[...new Set(
@@ -266,6 +266,43 @@ export default function ComparePage() {
 
         {cityData.size > 0 && !loading && (
           <>
+            {/* At a glance */}
+            {(() => {
+              const rows = selectedCities.filter((slug) => slug && cityData.has(slug)).map((slug, i) => {
+                const info = cities.find((c) => c.slug === slug);
+                return { slug, name: cityData.get(slug).name as string, jobs: cityData.get(slug).total_jobs as number, salary: info?.median_salary ?? 0, color: ['#137fec', '#10b981', '#6366f1', '#a855f7', '#f59e0b'][i % 5] };
+              });
+              if (rows.length < 2) return null;
+              const maxJobs = Math.max(...rows.map((r) => r.jobs), 1);
+              const maxSal = Math.max(...rows.map((r) => r.salary), 1);
+              const bestJobs = rows.reduce((a, b) => (b.jobs > a.jobs ? b : a)).slug;
+              const bestSal = rows.reduce((a, b) => (b.salary > a.salary ? b : a)).slug;
+              const metric = (title: string, key: 'jobs' | 'salary', max: number, best: string, fmt: (n: number) => string) => (
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-7">
+                  <h3 className="text-xl font-extrabold mb-5">{title}</h3>
+                  <div className="space-y-4">
+                    {rows.map((r) => (
+                      <div key={r.slug}>
+                        <div className="flex justify-between text-sm mb-1.5">
+                          <span className="font-semibold">{r.name}{r.slug === best && <span className="ml-2 text-xs font-semibold text-accent">Highest</span>}</span>
+                          <span className="text-ink-2 dark:text-slate-400">{r[key] ? fmt(r[key]) : 'N/A'}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${(r[key] / max) * 100}%`, backgroundColor: r.color }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+              return (
+                <div className="grid md:grid-cols-2 gap-6 w-full mb-10">
+                  {metric('Active jobs', 'jobs', maxJobs, bestJobs, (n) => n.toLocaleString())}
+                  {metric('Median salary', 'salary', maxSal, bestSal, (n) => `£${Math.round(n / 1000)}K`)}
+                </div>
+              );
+            })()}
+
             {/* Comparison Cards Grid */}
             <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 w-full ${
               cityData.size >= 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
@@ -301,15 +338,15 @@ export default function ComparePage() {
 
                     {/* KPI Grid */}
                     <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
                         <p className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">
                           Total Jobs
                         </p>
-                        <p className="text-3xl font-black text-slate-900 dark:text-white">
+                        <p className="text-3xl font-extrabold text-slate-900 dark:text-white">
                           {city.total_jobs.toLocaleString()}
                         </p>
                       </div>
-                      <div className="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700">
                         <p className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1">
                           Top Category
                         </p>
@@ -320,7 +357,7 @@ export default function ComparePage() {
                     </div>
 
                     {/* Top Roles */}
-                    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6">
+                    <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-6">
                       <h3 className="font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full" style={{ backgroundColor: borderColor }}></span>
                         Top 5 Roles

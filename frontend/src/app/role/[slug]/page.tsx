@@ -113,7 +113,25 @@ export default function RolePage() {
   }
 
   // Sort cities
-  const sortedCities = [...roleDetail.cities].sort((a, b) => {
+  // The API can return several rows per city (one per matching job title); merge them into one row per city
+  const mergedCities = Object.values(
+    roleDetail.cities.reduce<Record<string, (typeof roleDetail.cities)[number]>>((acc, c) => {
+      const prev = acc[c.city_slug];
+      if (!prev) acc[c.city_slug] = { ...c };
+      else {
+        const base = c.job_count > prev.job_count ? c : prev;
+        acc[c.city_slug] = {
+          ...base,
+          job_count: prev.job_count + c.job_count,
+          job_share: prev.job_share + c.job_share,
+          relevance_score: Math.max(prev.relevance_score, c.relevance_score),
+        };
+      }
+      return acc;
+    }, {})
+  );
+
+  const sortedCities = mergedCities.sort((a, b) => {
     let comparison = 0;
     switch (sortBy) {
       case 'relevance':
@@ -153,24 +171,23 @@ export default function RolePage() {
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark">
-      <main className="max-w-[1440px] mx-auto w-full px-6 py-8">
+      <main className="max-w-[1280px] mx-auto w-full px-6 py-10">
         {/* Page Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
           <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-                {roleDetail.role}
-              </h1>
-            </div>
-            <p className="text-slate-500 dark:text-slate-400 flex items-center gap-2">
-              <span className="material-symbols-outlined text-sm">category</span>
-              {roleDetail.category}
-            </p>
+            <nav className="text-sm text-slate-500 dark:text-slate-400 mb-2">
+              <a href="/cities" className="hover:text-primary">Cities</a>
+              <span className="mx-2">/</span>
+              <span>{roleDetail.category}</span>
+            </nav>
+            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-ink dark:text-white">
+              {roleDetail.role}
+            </h1>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button
               onClick={() => {
-                exportRoleCitiesToExcel(roleDetail.role, roleDetail.category, roleDetail.cities, {
+                exportRoleCitiesToExcel(roleDetail.role, roleDetail.category, mergedCities, {
                   total_jobs: roleDetail.total_jobs,
                   avg_salary: roleDetail.avg_salary,
                   overall_trend_6m: roleDetail.overall_trend_6m,
@@ -180,14 +197,14 @@ export default function RolePage() {
                   params: { role_name: roleSlug, format: 'excel' },
                 });
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm rounded-lg transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">download</span>
               Export Excel
             </button>
             <button
               onClick={() => {
-                exportRoleCitiesToPDF(roleDetail.role, roleDetail.category, roleDetail.cities, {
+                exportRoleCitiesToPDF(roleDetail.role, roleDetail.category, mergedCities, {
                   total_jobs: roleDetail.total_jobs,
                   avg_salary: roleDetail.avg_salary,
                   overall_trend_6m: roleDetail.overall_trend_6m,
@@ -197,14 +214,14 @@ export default function RolePage() {
                   params: { role_name: roleSlug, format: 'pdf' },
                 });
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold text-sm rounded-lg transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">picture_as_pdf</span>
               Export PDF
             </button>
             <a
               href="/cities"
-              className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white font-bold text-sm rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">arrow_back</span>
               All Cities
@@ -215,12 +232,11 @@ export default function RolePage() {
         {/* KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
           {/* Total Jobs */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Total Jobs
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">work</span>
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -230,12 +246,11 @@ export default function RolePage() {
           </div>
 
           {/* Average Salary */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Average Salary
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">payments</span>
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -247,12 +262,11 @@ export default function RolePage() {
           </div>
 
           {/* Overall Trend */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Overall Trend (6m)
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">trending_up</span>
             </div>
             <div className="flex items-baseline gap-2">
               {roleDetail.overall_trend_6m !== null && roleDetail.overall_trend_6m !== undefined ? (
@@ -348,10 +362,10 @@ export default function RolePage() {
 
         {/* Job Distribution Chart */}
         {chartData.length > 0 ? (
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6 mb-8">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 mb-8">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Job Distribution by City</h3>
-              <span className="text-xs font-bold px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-slate-500">
+              <h3 className="text-xl font-extrabold text-ink dark:text-white">Job Distribution by City</h3>
+              <span className="text-xs font-medium text-slate-400">
                 Top {Math.min(10, chartData.length)} Cities
               </span>
             </div>
@@ -360,24 +374,26 @@ export default function RolePage() {
                 <BarChart
                   data={chartData}
                   layout="vertical"
-                  margin={{ top: 5, right: 30, left: 80, bottom: 5 }}
+                  margin={{ top: 5, right: 16, left: 0, bottom: 5 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.2} />
+                  <CartesianGrid vertical={false} stroke="#94a3b8" opacity={0.15} />
                   <XAxis
                     type="number"
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
                   />
                   <YAxis
                     type="category"
                     dataKey="name"
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                    width={84}
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#1e293b',
+                      backgroundColor: '#1d1d1f',
                       border: 'none',
-                      borderRadius: '8px',
-                      color: '#fff'
+                      borderRadius: '12px',
+                      color: '#fff',
+                      fontSize: '12px'
                     }}
                     formatter={(value: number) => [`${value} jobs`, 'Count']}
                   />
@@ -389,13 +405,9 @@ export default function RolePage() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            {/* Debug info */}
-            <div className="text-xs text-slate-400 mt-2">
-              Showing {chartData.length} cities
-            </div>
           </div>
         ) : (
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6 mb-8">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 mb-8">
             <div className="text-center py-12">
               <span className="material-symbols-outlined text-6xl text-slate-300 dark:text-slate-700 mb-4">bar_chart</span>
               <p className="text-slate-500 dark:text-slate-400">No distribution data available</p>
@@ -404,8 +416,8 @@ export default function RolePage() {
         )}
 
         {/* Cities Table */}
-        <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-          <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50/50 dark:bg-slate-800/20">
+        <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden">
+          <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ">
             <h3 className="font-bold text-slate-900 dark:text-white">
               {roleDetail.role} Opportunities by City
             </h3>
@@ -429,7 +441,7 @@ export default function RolePage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-slate-400 text-[11px] font-black uppercase tracking-widest bg-slate-50 dark:bg-slate-900/40">
+                <tr className="text-slate-400 text-[11px] font-semibold uppercase tracking-wider">
                   <th className="px-6 py-4 w-16">Rank</th>
                   <th className="px-6 py-4">City</th>
                   <th
@@ -558,7 +570,7 @@ export default function RolePage() {
                 className="block p-4 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors"
               >
                 <div className="flex items-start gap-3 mb-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm flex-shrink-0">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-accent/10 text-accent font-bold text-sm flex-shrink-0">
                     {index + 1}
                   </div>
                   <div className="w-10 h-10 rounded-lg overflow-hidden flex-shrink-0">
