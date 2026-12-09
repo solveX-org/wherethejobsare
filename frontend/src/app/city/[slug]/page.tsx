@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { cityApi } from '@/lib/api';
 import * as gtag from '@/lib/gtag';
+import { formatCompact } from '@/lib/format';
 import { getCityLabel } from '@/lib/cityImages';
 import { exportCityRolesToExcel, exportCityRolesToPDF } from '@/lib/exportUtils';
 import type { CityDetail, TopRole } from '@/types';
@@ -91,6 +92,7 @@ export default function CityPage() {
   const [salaryDistribution, setSalaryDistribution] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState<'6m' | '12m'>('6m');
+  const [activeSlice, setActiveSlice] = useState<number | null>(null);
   const [dateRangeMonths, setDateRangeMonths] = useState(6);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [visibleRolesCount, setVisibleRolesCount] = useState(INITIAL_ROLES_COUNT);
@@ -273,10 +275,17 @@ export default function CityPage() {
   // Transform histogram data for chart
   const histogramChartData = histogram?.month
     ? fillMonthlySeries(histogram.month)
-    : fillWeeklySeries((cityDetail.timeseries || []).map((point) => ({
-        date: point.date,
-        value: point.value,
-      })));
+    : fillWeeklySeries((cityDetail.timeseries || [])
+        // Drop a trailing week that the data does not fully cover; it reads as a false drop
+        .filter((point) => !cityDetail.data_period_end || new Date(point.date).getTime() + 7 * 864e5 <= new Date(cityDetail.data_period_end).getTime() + 864e5)
+        .map((point) => ({
+          date: point.date,
+          value: point.value,
+        })));
+
+  const salaryTrend = Object.entries((histogram?.salary_month ?? {}) as Record<string, number>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, salary]) => ({ month, salary }));
 
   // Use backend's pre-computed fastest growing role for consistency
   const fastestGrowingRole = cityDetail.kpis?.fastest_growing_role;
@@ -284,18 +293,18 @@ export default function CityPage() {
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark">
-      <main className="max-w-[1440px] mx-auto w-full px-6 py-8">
+      <main className="max-w-[1280px] mx-auto w-full px-6 py-10">
         {/* Page Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
           <div className="space-y-1">
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-                {cityDetail.name} Market Dashboard
-              </h1>
-              <span className="bg-emerald-500/10 text-emerald-500 text-xs font-bold px-2 py-1 rounded border border-emerald-500/20 uppercase tracking-wider">
-                Live
-              </span>
-            </div>
+            <nav className="text-sm text-slate-500 dark:text-slate-400 mb-2">
+              <a href="/cities" className="hover:text-primary">Cities</a>
+              <span className="mx-2">/</span>
+              <span>{cityDetail.name}</span>
+            </nav>
+            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-ink dark:text-white">
+              {cityDetail.name} job market
+            </h1>
             <p className="text-slate-500 dark:text-slate-400 flex items-center gap-2">
               <span className="material-symbols-outlined text-sm">schedule</span>
               Last updated: {new Date(cityDetail.last_updated).toLocaleDateString('en-GB', {
@@ -307,7 +316,7 @@ export default function CityPage() {
               })}
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button
               onClick={() => {
                 exportCityRolesToExcel(cityDetail.name, roles, {
@@ -321,7 +330,7 @@ export default function CityPage() {
                   params: { city_name: citySlug, format: 'excel' },
                 });
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm rounded-lg transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">download</span>
               Export Excel
@@ -339,14 +348,14 @@ export default function CityPage() {
                   params: { city_name: citySlug, format: 'pdf' },
                 });
               }}
-              className="flex items-center gap-2 px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold text-sm rounded-lg transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">picture_as_pdf</span>
               Export PDF
             </button>
             <a
               href="/cities"
-              className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white font-bold text-sm rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-ink dark:text-white font-semibold text-sm rounded-xl hover:border-primary hover:text-primary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">arrow_back</span>
               All Cities
@@ -371,12 +380,11 @@ export default function CityPage() {
         {/* KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {/* Total Active Jobs */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Total Active Jobs
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">work</span>
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -386,12 +394,11 @@ export default function CityPage() {
           </div>
 
           {/* Top Category */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Top Category
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">category</span>
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
@@ -401,12 +408,11 @@ export default function CityPage() {
           </div>
 
           {/* Fastest Growing */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Fastest Growing
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">rocket_launch</span>
             </div>
             <div className="flex flex-col">
               <h3 className="text-xl font-bold text-slate-900 dark:text-white truncate">
@@ -429,12 +435,11 @@ export default function CityPage() {
           </div>
 
           {/* Median Salary */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-xl hover:border-primary/50 transition-colors group">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl hover:border-primary/50 transition-colors group">
             <div className="flex justify-between items-start mb-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">
                 Median Salary
               </p>
-              <span className="material-symbols-outlined text-primary bg-primary/10 p-2 rounded-lg">payments</span>
             </div>
             <div className="flex items-baseline gap-2">
               <h3 className="text-3xl font-bold text-slate-900 dark:text-white">
@@ -451,7 +456,7 @@ export default function CityPage() {
           <div className="mb-8">
             <div className="bg-primary/5 border border-primary/20 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="bg-primary text-white p-2 rounded-lg shrink-0">
+                <div className="bg-accent text-white p-2 rounded-lg shrink-0">
                   <span className="material-symbols-outlined">auto_awesome</span>
                 </div>
                 <div>
@@ -460,6 +465,7 @@ export default function CityPage() {
                     className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mt-1"
                     dangerouslySetInnerHTML={{ __html: cityDetail.insight }}
                   />
+                  <a href="/methodology" className="text-xs text-primary hover:underline mt-2 inline-block">How is this calculated?</a>
                 </div>
               </div>
             </div>
@@ -469,10 +475,10 @@ export default function CityPage() {
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           {/* Role Distribution */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Role Distribution</h3>
-              <span className="text-xs font-bold px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-slate-500">
+              <h3 className="text-xl font-extrabold text-ink dark:text-white">Role Distribution</h3>
+              <span className="text-xs font-medium text-slate-400">
                 By Category
               </span>
             </div>
@@ -488,23 +494,39 @@ export default function CityPage() {
                       outerRadius={80}
                       dataKey="value"
                       paddingAngle={2}
+                      onMouseEnter={(_, i) => setActiveSlice(i)}
+                      onMouseLeave={() => setActiveSlice(null)}
+                      onClick={(_, i) => setActiveSlice((cur) => (cur === i ? null : i))}
                     >
                       {categoryData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} opacity={activeSlice === null || activeSlice === index ? 1 : 0.35} />
                       ))}
                     </Pie>
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-black text-slate-900 dark:text-white">
-                    {cityDetail.kpis?.total_jobs ? (cityDetail.kpis.total_jobs / 1000).toFixed(1) : '0'}k
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase">Total Jobs</span>
+                  {activeSlice !== null && categoryData[activeSlice] ? (
+                    <>
+                      <span className="text-2xl font-black text-slate-900 dark:text-white">
+                        {categoryData[activeSlice].value.toFixed(0)}%
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase text-center px-6 leading-tight">
+                        {categoryData[activeSlice].name}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-2xl font-black text-slate-900 dark:text-white">
+                        {formatCompact(cityDetail.kpis?.total_jobs ?? 0)}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-bold uppercase">Total Jobs</span>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="w-full space-y-3">
                 {categoryData.map((cat, index) => (
-                  <div key={cat.name} className="flex items-center justify-between text-sm">
+                  <div key={cat.name} className={`flex items-center justify-between text-sm transition-opacity ${activeSlice === null || activeSlice === index ? 'opacity-100' : 'opacity-40'}`} onMouseEnter={() => setActiveSlice(index)} onMouseLeave={() => setActiveSlice(null)}>
                     <div className="flex items-center gap-2">
                       <div
                         className="w-3 h-3 rounded-full"
@@ -520,15 +542,18 @@ export default function CityPage() {
           </div>
 
           {/* Hiring Trend */}
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Hiring Trend</h3>
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7">
+            <div className="flex flex-wrap gap-3 justify-between items-center mb-6">
+              <div>
+                <h3 className="text-xl font-extrabold text-ink dark:text-white">Listings Collected</h3>
+                <p className="text-xs text-slate-400 mt-1">Adverts in our sample per month, not total market size.</p>
+              </div>
               <div className="flex items-center gap-2">
                 {DATE_RANGES.map(range => (
                   <button
                     key={range.value}
                     onClick={() => handleDateRangeChange(range.value)}
-                    className={`text-xs font-bold px-2 py-1 rounded transition-colors ${
+                    className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
                       dateRangeMonths === range.value
                         ? 'bg-primary text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -548,29 +573,30 @@ export default function CityPage() {
                       <stop offset="95%" stopColor="#137fec" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.2} />
+                  <CartesianGrid vertical={false} stroke="#94a3b8" opacity={0.15} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
                     tickFormatter={(value) => {
                       const date = new Date(value);
                       return date.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
                     }}
                   />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#1e293b',
+                      backgroundColor: '#1d1d1f',
                       border: 'none',
-                      borderRadius: '8px',
-                      color: '#fff'
+                      borderRadius: '12px',
+                      color: '#fff',
+                      fontSize: '12px'
                     }}
                   />
                   <Line
                     type="monotone"
                     dataKey="value"
                     stroke="#137fec"
-                    strokeWidth={3}
+                    strokeWidth={2.5}
                     dot={false}
                     fill="url(#colorValue)"
                   />
@@ -580,12 +606,46 @@ export default function CityPage() {
           </div>
         </div>
 
+        {/* Average salary trend (Adzuna monthly average advertised salary) */}
+        {salaryTrend.length > 1 && (
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 mb-8">
+            <div className="mb-6">
+              <h3 className="text-xl font-extrabold text-ink dark:text-white">Average Advertised Salary</h3>
+              <p className="text-xs text-slate-400 mt-1">Monthly average across {cityDetail.name} adverts, from Adzuna.</p>
+            </div>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={salaryTrend}>
+                  <CartesianGrid vertical={false} stroke="#94a3b8" opacity={0.15} />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
+                    tickFormatter={(v) => new Date(`${v}-01`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })}
+                  />
+                  <YAxis
+                    domain={['dataMin - 1000', 'dataMax + 1000']}
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
+                    tickFormatter={(v) => `£${Math.round(v / 1000)}K`}
+                    width={48}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#1d1d1f', border: 'none', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                    formatter={(value: number) => [`£${value.toLocaleString()}`, 'Average salary']}
+                    labelFormatter={(v) => new Date(`${v}-01`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                  />
+                  <Line type="monotone" dataKey="salary" stroke="#FE7131" strokeWidth={2.5} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
         {/* Salary Distribution Chart */}
         {salaryDistribution && Object.keys(salaryDistribution).length > 0 && (
-          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6 mb-8">
+          <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 mb-8">
             <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Salary Distribution</h3>
-              <span className="text-xs font-bold px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-slate-500">
+              <h3 className="text-xl font-extrabold text-ink dark:text-white">Salary Distribution</h3>
+              <span className="text-xs font-medium text-slate-400">
                 By Range
               </span>
             </div>
@@ -598,25 +658,26 @@ export default function CityPage() {
                   }))}
                   margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.2} />
+                  <CartesianGrid vertical={false} stroke="#94a3b8" opacity={0.15} />
                   <XAxis
                     dataKey="range"
-                    tick={{ fill: '#94a3b8', fontSize: 11 }}
+                    tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false}
                     angle={-45}
                     textAnchor="end"
                     height={60}
                   />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
+                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#1e293b',
+                      backgroundColor: '#1d1d1f',
                       border: 'none',
-                      borderRadius: '8px',
-                      color: '#fff'
+                      borderRadius: '12px',
+                      color: '#fff',
+                      fontSize: '12px'
                     }}
                     formatter={(value: number) => [`${value} jobs`, 'Count']}
                   />
-                  <Bar dataKey="count" fill="#137fec" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="count" fill="#137fec" radius={[6, 6, 0, 0]} maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -624,9 +685,9 @@ export default function CityPage() {
         )}
 
         {/* Top Roles Table */}
-        <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-          <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-50/50 dark:bg-slate-800/20">
-            <h3 className="font-bold text-slate-900 dark:text-white">
+        <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden">
+          <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ">
+            <h3 className="text-xl font-extrabold text-ink dark:text-white">
               Top Roles in {cityDetail.name}
             </h3>
             <div className="flex items-center gap-4">
@@ -658,7 +719,7 @@ export default function CityPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-slate-400 text-[11px] font-black uppercase tracking-widest bg-slate-50 dark:bg-slate-900/40">
+                <tr className="text-slate-400 text-[11px] font-semibold uppercase tracking-wider">
                   <th className="px-6 py-4 w-16">Rank</th>
                   <th className="px-6 py-4">Role Title</th>
                   <th
@@ -709,7 +770,7 @@ export default function CityPage() {
                     key={role.role}
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors"
                   >
-                    <td className="px-6 py-4 font-bold text-primary">
+                    <td className="px-6 py-4 font-bold text-accent">
                       {String(startIndex + index + 1).padStart(2, '0')}
                     </td>
                     <td className="px-6 py-4">
@@ -777,7 +838,7 @@ export default function CityPage() {
             {visibleRoles.map((role, index) => (
               <div key={role.role} className="p-4">
                 <div className="flex items-start gap-3 mb-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm flex-shrink-0">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-accent/10 text-accent font-bold text-sm flex-shrink-0">
                     {startIndex + index + 1}
                   </div>
                   <div className="flex-1 min-w-0">

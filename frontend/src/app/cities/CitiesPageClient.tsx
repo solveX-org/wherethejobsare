@@ -153,31 +153,29 @@ export default function CitiesPageClient() {
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark">
-      <main className="max-w-[1200px] mx-auto px-6 py-8">
+      <main className="max-w-[1280px] mx-auto px-6 py-12 md:py-16">
         {/* Page Heading */}
         <div className="flex flex-wrap justify-between items-end gap-3 mb-8">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-              All Cities Directory
+          <div className="flex flex-col gap-3">
+            <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight text-ink dark:text-white">
+              Every city we track.
             </h1>
-            <p className="text-slate-500 dark:text-slate-400 text-base max-w-xl">
-              Explore job market insights and opportunities across all supported UK cities. Live data updated daily.
+            <p className="text-ink-2 dark:text-slate-400 text-lg max-w-xl">
+              Compare vacancies, pay and top categories across UK cities. Data from Adzuna, updated daily.
             </p>
           </div>
           <div className="flex gap-2">
-            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
-              <span className="material-symbols-outlined text-primary text-sm">analytics</span>
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {cities.length} Cities | {totalJobs.toLocaleString()}+ Jobs
-              </span>
-            </div>
+            <p className="text-sm text-ink-2 dark:text-slate-400">
+              <strong className="text-ink dark:text-white">{cities.length}</strong> cities ·{' '}
+              <strong className="text-ink dark:text-white">{totalJobs.toLocaleString()}</strong> jobs
+            </p>
           </div>
         </div>
 
         {/* Search and Filter Bar */}
-        <div className="mb-10 bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row gap-4">
+        <div className="mb-10 bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col md:flex-row gap-4">
           <div className="flex-1">
-            <div className="flex w-full h-12 items-stretch rounded-lg overflow-hidden">
+            <div className="flex w-full h-12 items-stretch rounded-xl overflow-hidden">
               <div className="flex items-center justify-center pl-4 bg-slate-50 dark:bg-slate-900 text-slate-400">
                 <span className="material-symbols-outlined">search</span>
               </div>
@@ -186,16 +184,16 @@ export default function CitiesPageClient() {
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 className="flex-1 px-4 text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border-none focus:outline-none focus:ring-2 focus:ring-primary/50 rounded-r-lg placeholder:text-slate-400"
-                placeholder="Search for a city (e.g., Bristol, London, Manchester)..."
+                placeholder="Search for a city"
               />
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <select
               value={sortBy}
               onChange={(e) => handleSortChange(e.target.value as any)}
-              className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white rounded-lg h-12 px-4 focus:ring-2 focus:ring-primary/50 cursor-pointer"
+              className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-white rounded-xl h-12 px-4 focus:ring-2 focus:ring-primary/50 cursor-pointer w-full sm:w-auto"
             >
               <option value="jobs">Sort by: Most Jobs</option>
               <option value="alphabetical">Alphabetical (A-Z)</option>
@@ -204,13 +202,13 @@ export default function CitiesPageClient() {
 
             <button
               onClick={() => setShowEmptyCities((prev) => !prev)}
-              className={`px-4 h-12 rounded-lg border text-sm font-semibold transition-colors ${
+              className={`px-4 h-12 rounded-xl border text-sm font-semibold transition-colors whitespace-nowrap flex-1 sm:flex-none ${
                 showEmptyCities
                   ? 'border-primary text-primary bg-primary/10'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900'
               }`}
             >
-              {showEmptyCities ? 'Hide Empty Cities' : 'Show Empty Cities'}
+              {showEmptyCities ? 'Hide empty' : 'Show empty'}
             </button>
 
             {/* View Mode Toggle */}
@@ -278,91 +276,56 @@ export default function CitiesPageClient() {
               </div>
             ) : viewMode === 'grid' ? (
               /* Grid View */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
                 {paginatedCities.map((city) => (
                   <a
                     key={city.slug}
                     href={`/city/${city.slug}`}
                     onClick={(e) => handleCityClick(e, city.slug)}
-                    className="group flex flex-col bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 hover:border-primary/50 hover:shadow-lg transition-all overflow-hidden"
+                    className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-slate-200"
                   >
-                    {/* City Image */}
-                    <div className="relative w-full aspect-[16/9] overflow-hidden">
-                      <img
-                        src={getCityImage(city.slug)}
-                        alt={city.name}
-                        onError={(event) => {
-                          event.currentTarget.src = DEFAULT_CITY_IMAGE;
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
-                      <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between">
-                        <div>
-                          <h3 className="text-xl font-bold text-white mb-0.5">{city.name}</h3>
-                          <p className="text-xs text-white/80 uppercase tracking-wider font-semibold">
-                            {getCityLabel(city.slug)}
-                          </p>
-                        </div>
-                        <span className="material-symbols-outlined text-white/80 group-hover:text-white group-hover:translate-x-1 transition-all">
-                          arrow_forward
-                        </span>
+                    <img
+                      src={getCityImage(city.slug)}
+                      alt={city.name}
+                      onError={(event) => { event.currentTarget.src = DEFAULT_CITY_IMAGE; }}
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-7 text-white">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-white/70 mb-1">{getCityLabel(city.slug)}</p>
+                      <h3 className="text-3xl font-extrabold mb-4">{city.name}</h3>
+                      <div className="flex gap-6 text-sm">
+                        <div><p className="text-white/60 text-xs">Jobs</p><p className="font-bold">{city.total_jobs.toLocaleString()}</p></div>
+                        {city.median_salary && <div><p className="text-white/60 text-xs">Median</p><p className="font-bold">£{Math.round(city.median_salary / 1000)}K</p></div>}
+                        {city.top_category && <div className="min-w-0"><p className="text-white/60 text-xs">Top category</p><p className="font-bold truncate">{city.top_category.replace(' Jobs', '')}</p></div>}
                       </div>
-                    </div>
-
-                    {/* City Stats */}
-                    <div className="p-5 space-y-3">
-                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-slate-600 dark:text-slate-400">Active Jobs</span>
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {city.total_jobs.toLocaleString()}
-                        </span>
-                      </div>
-
-                      {city.top_category && (
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-slate-600 dark:text-slate-400">Top Category</span>
-                          <span className="font-semibold text-primary text-xs">
-                            {city.top_category}
-                          </span>
-                        </div>
-                      )}
-
-                      {city.median_salary && (
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-slate-600 dark:text-slate-400">Median Salary</span>
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            £{Math.round(city.median_salary / 1000)}k
-                          </span>
-                        </div>
-                      )}
                     </div>
                   </a>
                 ))}
               </div>
             ) : (
               /* Table View */
-              <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+              <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700">
-                    <thead className="bg-slate-50 dark:bg-slate-900">
+                    <thead>
                       <tr>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           #
                         </th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           City & Region
                         </th>
-                        <th className="px-6 py-4 text-right text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Total Jobs
                         </th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Top Role
                         </th>
-                        <th className="px-6 py-4 text-right text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Avg Salary
                         </th>
-                        <th className="px-6 py-4 text-center text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        <th className="px-6 py-4 text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           Action
                         </th>
                       </tr>
@@ -378,7 +341,7 @@ export default function CitiesPageClient() {
                           }}
                         >
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm">
+                            <div className="flex items-center justify-center w-8 h-8 rounded-full text-accent font-bold text-sm">
                               {startIndex + index + 1}
                             </div>
                           </td>
@@ -415,7 +378,7 @@ export default function CitiesPageClient() {
                           <td className="px-6 py-4 whitespace-nowrap text-right">
                             {city.median_salary ? (
                               <span className="font-bold text-slate-900 dark:text-white">
-                                £{Math.round(city.median_salary / 1000)}k
+                                £{Math.round(city.median_salary / 1000)}K
                               </span>
                             ) : (
                               <span className="text-slate-400">N/A</span>
@@ -425,9 +388,9 @@ export default function CitiesPageClient() {
                             <a
                               href={`/city/${city.slug}`}
                               onClick={(e) => handleCityClick(e, city.slug)}
-                              className="inline-flex items-center gap-1 px-4 py-2 bg-primary hover:bg-primary/90 text-white text-sm font-semibold rounded-lg transition-all"
+                              className="inline-flex items-center gap-1 px-4 py-2 border border-slate-200 dark:border-slate-700 hover:border-primary hover:text-primary text-sm font-semibold rounded-xl transition-colors"
                             >
-                              View Dashboard
+                              View report
                               <span className="material-symbols-outlined text-base">arrow_forward</span>
                             </a>
                           </td>
@@ -447,7 +410,7 @@ export default function CitiesPageClient() {
                       className="block p-4 hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm flex-shrink-0">
+                        <div className="flex items-center justify-center w-8 h-8 rounded-full text-accent font-bold text-sm flex-shrink-0">
                           {startIndex + index + 1}
                         </div>
                         <img
@@ -480,7 +443,7 @@ export default function CitiesPageClient() {
                               <>
                                 <span className="text-slate-600 dark:text-slate-400">•</span>
                                 <span className="text-slate-600 dark:text-slate-400">
-                                  £{Math.round(city.median_salary / 1000)}k
+                                  £{Math.round(city.median_salary / 1000)}K
                                 </span>
                               </>
                             )}
@@ -500,7 +463,7 @@ export default function CitiesPageClient() {
                   <button
                     key={page}
                     onClick={() => handlePageChange(page)}
-                    className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+                    className={`px-4 py-2 rounded-full text-sm font-semibold transition-all ${
                       currentPage === page
                         ? 'bg-primary text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'

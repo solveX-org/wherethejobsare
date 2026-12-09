@@ -194,7 +194,12 @@ def get_city_histogram(
         if month >= cutoff_str
     }
 
-    data = {"month": filtered_data}
+    salary_month = {
+        month: value
+        for month, value in histogram.histogram_data.get("salary_month", {}).items()
+        if month >= cutoff_str
+    }
+    data = {"month": filtered_data, "salary_month": salary_month}
     set_cache(cache_key, data, ttl=3600)  # Cache for 1 hour
     return data
 

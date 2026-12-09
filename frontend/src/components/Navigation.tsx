@@ -36,6 +36,9 @@ export default function Navigation() {
               <a className="text-sm font-medium hover:text-primary transition-colors" href="/compare">
                 Compare
               </a>
+              <a className="text-sm font-medium hover:text-primary transition-colors" href="/methodology">
+                Methodology
+              </a>
             </nav>
 
             {/* Mobile Burger Menu Button */}
@@ -81,6 +84,16 @@ export default function Navigation() {
               <span className="flex items-center gap-3">
                 <span className="material-symbols-outlined text-lg">compare_arrows</span>
                 Compare
+              </span>
+            </a>
+            <a
+              href="/methodology"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-4 py-3 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <span className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-lg">menu_book</span>
+                Methodology
               </span>
             </a>
           </nav>

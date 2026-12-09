@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { Manrope } from 'next/font/google';
 import Link from 'next/link';
 import Image from 'next/image';
 import { GA_MEASUREMENT_ID } from '@/lib/gtag';
 import Analytics from '@/components/Analytics';
 import Navigation from '@/components/Navigation';
 import './globals.css';
+
+const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'WhereTheJobsAre - Find the Best Cities for Your Career',
@@ -28,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={manrope.variable}>
       <head>
         {/* Prevent flash of incorrect theme */}
         <script
@@ -67,55 +70,43 @@ export default function RootLayout({
           </Script>
         </>
       )}
-      <body className="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white transition-colors duration-300">
+      <body className="bg-background-light dark:bg-background-dark text-ink dark:text-white transition-colors duration-300">
         <Analytics />
         <Navigation />
         <main>{children}</main>
 
         {/* Footer */}
-        <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-16 mt-20">
-          <div className="max-w-[1280px] mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
-              <div className="md:col-span-2">
-                <div className="flex items-center gap-2 mb-6">
-                  <Link href="/" className="hover:opacity-80 transition-opacity">
-                    <Image src="/logo.png" alt="WhereTheJobsAre" width={220} height={32} className="h-8 w-auto" />
-                  </Link>
-                </div>
-                <p className="text-slate-500 dark:text-slate-400 max-w-[400px] mb-6 leading-relaxed">
-                  Real-time UK job market insights. Empowering job seekers with data-driven city and role intelligence.
+        <footer className="bg-ink text-white mt-24">
+          <div className="max-w-[1280px] mx-auto px-6 pt-16 pb-10">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-14">
+              <div className="col-span-2">
+                <Link href="/" className="inline-block hover:opacity-80 transition-opacity mb-5">
+                  <Image src="/logo.png" alt="WhereTheJobsAre" width={220} height={32} className="h-8 w-auto" />
+                </Link>
+                <p className="text-white/60 max-w-[380px] leading-relaxed">
+                  UK job market data by city and role: vacancies, salaries and hiring growth, from live job adverts.
                 </p>
               </div>
-
               <div>
-                <h4 className="font-bold mb-6 text-slate-900 dark:text-white">Coverage</h4>
-                <ul className="space-y-4 text-sm text-slate-500 dark:text-slate-400">
-                  <li><a className="hover:text-primary transition-colors" href="#">London</a></li>
-                  <li><a className="hover:text-primary transition-colors" href="#">Manchester</a></li>
-                  <li><a className="hover:text-primary transition-colors" href="#">Birmingham</a></li>
-                  <li><a className="hover:text-primary transition-colors" href="#">All Cities</a></li>
+                <h4 className="text-sm font-semibold mb-5">Explore</h4>
+                <ul className="space-y-3 text-sm text-white/60">
+                  <li><a className="hover:text-white transition-colors" href="/cities">All cities</a></li>
+                  <li><a className="hover:text-white transition-colors" href="/compare">Compare cities</a></li>
+                  <li><a className="hover:text-white transition-colors" href="/city/london">London</a></li>
+                  <li><a className="hover:text-white transition-colors" href="/city/manchester">Manchester</a></li>
                 </ul>
               </div>
-
               <div>
-                <h4 className="font-bold mb-6 text-slate-900 dark:text-white">Company</h4>
-                <ul className="space-y-4 text-sm text-slate-500 dark:text-slate-400">
-                  <li><a className="hover:text-primary transition-colors" href="#">About</a></li>
-                  <li><a className="hover:text-primary transition-colors" href="#">Methodology</a></li>
-                  <li><a className="hover:text-primary transition-colors" href="#">Contact</a></li>
+                <h4 className="text-sm font-semibold mb-5">About the data</h4>
+                <ul className="space-y-3 text-sm text-white/60">
+                  <li><a className="hover:text-white transition-colors" href="/methodology">Methodology</a></li>
+                  <li><a className="hover:text-white transition-colors" href="https://www.adzuna.co.uk" target="_blank" rel="noopener noreferrer">Adzuna</a></li>
                 </ul>
               </div>
             </div>
-
-            <div className="pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row justify-between items-center gap-6">
-              <p className="text-xs text-slate-400">
-                © 2026 WhereTheJobsAre. All Rights Reserved. Product of solveX. Data sources: adzuana.com
-              </p>
-              <div className="flex items-center gap-6 text-xs text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Live Status
-                </span>
-              </div>
+            <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row justify-between gap-3 text-xs text-white/40">
+              <p>© 2026 WhereTheJobsAre. A solveX product.</p>
+              <p>Figures are based on advertised jobs and are indicative, not official statistics.</p>
             </div>
           </div>
         </footer>
