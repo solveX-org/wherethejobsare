@@ -20,3 +20,11 @@ Never commit `.env`, `.env.local`, API keys or database files. Use the `.env.exa
 ## Reporting bugs
 
 Open an issue with the page or API route, what you expected, and what happened. Screenshots help for UI problems.
+
+## Finding something to work on
+
+Look for issues labelled `good first issue` or `help wanted`. Comment on an issue before starting so work isn't duplicated. For larger changes, open an issue to discuss the approach first.
+
+## Conduct and security
+
+Please follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
