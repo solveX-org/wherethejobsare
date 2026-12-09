@@ -15,6 +15,7 @@ from app.models import (
     CitySalaryDistribution,
 )
 from app.core.config import settings
+from app.services.adzuna_client import AdzunaAPIClient
 import logging
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,10 @@ class MetricsAggregationService:
         "growth": 0.20,
         "salary": 0.10,
     }
+
+    # A role needs at least this many listings in the earlier half of the window to be
+    # called "fastest growing"; otherwise 1 -> 80 listings reads as +7900% growth.
+    MIN_BASE_LISTINGS = 10
 
     def __init__(self, db: Session):
         self.db = db
@@ -190,6 +195,19 @@ class MetricsAggregationService:
         # Remove empty ranges
         return {k: v for k, v in distribution.items() if v > 0}
 
+    async def _fetch_salary_history(self, city_slug: str, months: int) -> Dict[str, int]:
+        """Average advertised salary per month from Adzuna's /history endpoint ({} if unavailable)."""
+        from app.models import City
+
+        if not (settings.ADZUNA_APP_ID and settings.ADZUNA_APP_KEY):
+            return {}
+        if getattr(self, "_adzuna", None) is None:
+            self._adzuna = AdzunaAPIClient(settings.ADZUNA_APP_ID, settings.ADZUNA_APP_KEY)
+        city = self.db.query(City).filter(City.slug == city_slug).first()
+        data = await self._adzuna.get_histogram(city_slug, months=months, city_name=city.name if city else None)
+        # Values are average salaries in GBP, keyed "YYYY-MM"
+        return {k[:7]: round(v) for k, v in (data.get("month") or {}).items() if v}
+
     async def fetch_and_store_adzuna_data(self, city_slug: str, months: int = 24) -> bool:
         """
         Compute and store analytical data for a city from database
@@ -204,6 +222,9 @@ class MetricsAggregationService:
         try:
             # Compute data from database
             histogram_data = self.compute_city_histogram_data(city_slug, months=months)
+            salary_month = await self._fetch_salary_history(city_slug, months)
+            if salary_month:
+                histogram_data["salary_month"] = salary_month
             category_data = self.compute_city_category_data(city_slug)
             salary_data = self.compute_city_salary_distribution(city_slug)
 
@@ -297,12 +318,17 @@ class MetricsAggregationService:
             "failed": 0,
         }
 
-        for (city_slug,) in cities:
-            success = await self.fetch_and_store_adzuna_data(city_slug, months=months)
-            if success:
-                results["success"] += 1
-            else:
-                results["failed"] += 1
+        try:
+            for (city_slug,) in cities:
+                success = await self.fetch_and_store_adzuna_data(city_slug, months=months)
+                if success:
+                    results["success"] += 1
+                else:
+                    results["failed"] += 1
+        finally:
+            if getattr(self, "_adzuna", None) is not None:
+                await self._adzuna.close()
+                self._adzuna = None
 
         return results
 
@@ -543,14 +569,14 @@ class MetricsAggregationService:
         max_role = None
 
         for (role,) in roles:
-            trend = self._compute_role_trend(city_slug, role, months=6)
+            trend = self._compute_role_trend(city_slug, role, months=6, min_base=self.MIN_BASE_LISTINGS)
             if trend and (max_growth is None or trend > max_growth):
                 max_growth = trend
                 max_role = role
 
         return (max_role, max_growth) if max_role else (None, None)
 
-    def _compute_role_trend(self, city_slug: str, role: str, months: int = 6) -> float:
+    def _compute_role_trend(self, city_slug: str, role: str, months: int = 6, min_base: int = 0):
         """Compute growth trend for role (ratio change)"""
         cutoff_date = datetime.now().date() - timedelta(days=months * 30)
         midpoint_date = cutoff_date + timedelta(days=months * 15)
@@ -576,6 +602,9 @@ class MetricsAggregationService:
             )
             .scalar() or 0
         )
+
+        if first_half < min_base:
+            return None  # too few listings to call a trend
 
         if first_half == 0:
             return 1.0 if second_half > 0 else 0.0
